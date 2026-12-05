@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import socket
 import threading
+import time
 
 # Stove type 0b1001: room 1 sensor enabled, 2 fans (bits 12-13 = "10").
 STOVE_TYPE = 9
@@ -20,6 +21,11 @@ class FakeStove:
         self.port = self.server.getsockname()[1]
         self.set_temp = 200  # tenths of degree
         self.room_temp = 215
+        self.eco = "0"
+        # Delay before a write is applied, writes ignored (stove refusing).
+        self.apply_delay = 0.0
+        self.ignore_writes = False
+        self._scheduled: list[tuple[float, str, str]] = []
         self.writes: list[list[str]] = []
         self.connections = 0
         self.active = 0
@@ -71,6 +77,7 @@ class FakeStove:
         fields[4] = str(STOVE_TYPE)
         fields[5] = "8"  # power
         fields[6] = "1"  # on
+        fields[7] = self.eco
         fields[9] = str(self.room_temp)
         fields[10] = str(self.set_temp)
         fields[21] = "1234"  # smoke 123.4 °C
@@ -81,15 +88,28 @@ class FakeStove:
         fields[31] = "2"
         return fields
 
+    def _apply_due_writes(self) -> None:
+        now = time.monotonic()
+        for item in [item for item in self._scheduled if item[0] <= now]:
+            self._scheduled.remove(item)
+            _, register, value = item
+            if register == "3":
+                self.set_temp = int(value)
+            elif register == "1":
+                self.eco = value
+
     def _answer(self, request: str) -> bytes:
+        self._apply_due_writes()
         body = request[10:-4]  # strip "#00000C---" and CRC
         command, params = body[4:8], body[8:].split(";")
         if command == "INFR":
             fields = ["#00000C---0000INFR", "1.2.3", "80"]
         elif command == "DATW":
             self.writes.append(params[:2])
-            if params[0] == "3":
-                self.set_temp = int(params[1])
+            if not self.ignore_writes:
+                self._scheduled.append(
+                    (time.monotonic() + self.apply_delay, params[0], params[1])
+                )
             fields = ["#00000C---0000DATW", "OK"]
         elif params[0] == "2":
             fields = ["#00000C---0000DATR2", "0", "0", "40", "0", "0"]

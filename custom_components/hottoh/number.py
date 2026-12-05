@@ -95,7 +95,7 @@ class HottohNumber(HottohEntity, NumberEntity):
 
     @property
     def native_value(self) -> float:
-        return self.entity_description.value_fn(self.api)
+        return self._optimistic("value", self.entity_description.value_fn(self.api))
 
     @property
     def native_min_value(self) -> float:
@@ -107,3 +107,4 @@ class HottohNumber(HottohEntity, NumberEntity):
 
     async def async_set_native_value(self, value: float) -> None:
         self.entity_description.set_fn(self.api, int(value))
+        self._set_pending("value", int(value))

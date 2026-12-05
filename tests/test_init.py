@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+from unittest.mock import patch
 
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
@@ -103,11 +104,9 @@ async def test_set_half_degree(
         {"entity_id": entity_id, "temperature": 20.5},
         blocking=True,
     )
-    assert await _wait(
-        lambda: hass.states.get(entity_id).attributes["temperature"] == 20.5,
-        timeout=3,
-    )
-    assert ["3", "205"] in stove.writes
+    assert await _wait(lambda: ["3", "205"] in stove.writes, timeout=3)
+    assert await _wait(lambda: stove.set_temp == 205)
+    assert hass.states.get(entity_id).attributes["temperature"] == 20.5
     assert await hass.config_entries.async_unload(config_entry.entry_id)
 
 
@@ -156,3 +155,74 @@ async def test_setup_retry_when_unreachable(
     await hass.config_entries.async_setup(config_entry.entry_id)
     await hass.async_block_till_done()
     assert config_entry.state is ConfigEntryState.SETUP_RETRY
+
+
+async def test_optimistic_setpoint(
+    hass: HomeAssistant, config_entry: MockConfigEntry, stove: FakeStove
+) -> None:
+    """The requested setpoint stays shown while the stove applies it."""
+    stove.apply_delay = 1.5
+    await _setup(hass, config_entry)
+    entity_id = _entity_id(hass, "climate", "hottohStove CMG")
+
+    await hass.services.async_call(
+        "climate",
+        "set_temperature",
+        {"entity_id": entity_id, "temperature": 21.5},
+        blocking=True,
+    )
+    assert hass.states.get(entity_id).attributes["temperature"] == 21.5
+
+    # Another value changes before the stove applies the setpoint: the
+    # slider must not jump back to the old setpoint.
+    stove.room_temp = 230
+    assert await _wait(
+        lambda: hass.states.get(entity_id).attributes["current_temperature"] == 23.0
+    )
+    assert hass.states.get(entity_id).attributes["temperature"] == 21.5
+    assert stove.set_temp == 200  # not applied yet
+
+    assert await _wait(lambda: stove.set_temp == 215)
+    await asyncio.sleep(0.5)
+    assert hass.states.get(entity_id).attributes["temperature"] == 21.5
+    assert await hass.config_entries.async_unload(config_entry.entry_id)
+
+
+async def test_optimistic_switch(
+    hass: HomeAssistant, config_entry: MockConfigEntry, stove: FakeStove
+) -> None:
+    """A switch shows its new state at once."""
+    stove.apply_delay = 1.0
+    await _setup(hass, config_entry)
+    entity_id = _entity_id(hass, "switch", "Stove CMG_is_eco_mode")
+
+    await hass.services.async_call(
+        "switch", "turn_on", {"entity_id": entity_id}, blocking=True
+    )
+    assert hass.states.get(entity_id).state == "on"
+    stove.room_temp = 230  # push before the stove applies the command
+    await asyncio.sleep(0.5)
+    assert hass.states.get(entity_id).state == "on"
+    assert await _wait(lambda: stove.eco == "1")
+    assert await hass.config_entries.async_unload(config_entry.entry_id)
+
+
+async def test_optimistic_value_expires(
+    hass: HomeAssistant, config_entry: MockConfigEntry, stove: FakeStove
+) -> None:
+    """If the stove does not apply the command, its value comes back."""
+    stove.ignore_writes = True
+    with patch("custom_components.hottoh.entity.OPTIMISTIC_TIMEOUT", 1):
+        await _setup(hass, config_entry)
+        entity_id = _entity_id(hass, "climate", "hottohStove CMG")
+        await hass.services.async_call(
+            "climate",
+            "set_temperature",
+            {"entity_id": entity_id, "temperature": 25},
+            blocking=True,
+        )
+        assert hass.states.get(entity_id).attributes["temperature"] == 25
+        assert await _wait(
+            lambda: hass.states.get(entity_id).attributes["temperature"] == 20.0
+        )
+    assert await hass.config_entries.async_unload(config_entry.entry_id)

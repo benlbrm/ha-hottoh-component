@@ -116,11 +116,14 @@ class HottohClimate(HottohEntity, ClimateEntity, RestoreEntity):
 
     @property
     def target_temperature(self) -> float:
-        return self.api.get_set_temperature_room_1()
+        return self._optimistic(
+            "target_temperature", self.api.get_set_temperature_room_1()
+        )
 
     @property
     def hvac_mode(self) -> HVACMode:
-        return HVACMode.HEAT if self.api.get_mode() == "on" else HVACMode.OFF
+        actual = HVACMode.HEAT if self.api.get_mode() == "on" else HVACMode.OFF
+        return self._optimistic("hvac_mode", actual)
 
     @property
     def hvac_action(self) -> HVACAction:
@@ -143,15 +146,14 @@ class HottohClimate(HottohEntity, ClimateEntity, RestoreEntity):
 
     @property
     def fan_mode(self) -> str:
-        return str(self.api.get_set_speed_fan_1())
+        return self._optimistic("fan_mode", str(self.api.get_set_speed_fan_1()))
 
     async def async_set_temperature(self, **kwargs: Any) -> None:
         if (temperature := kwargs.get(ATTR_TEMPERATURE)) is not None:
             self.api.set_temperature(temperature)
             # Manual setpoint: no preset applies anymore.
-            if self._attr_preset_mode != PRESET_NONE:
-                self._attr_preset_mode = PRESET_NONE
-                self.async_write_ha_state()
+            self._attr_preset_mode = PRESET_NONE
+            self._set_pending("target_temperature", float(temperature))
 
     async def async_set_preset_mode(self, preset_mode: str) -> None:
         if preset_mode in self._presets:
@@ -161,6 +163,9 @@ class HottohClimate(HottohEntity, ClimateEntity, RestoreEntity):
                 self.api.set_eco_mode_on()
             else:
                 self.api.set_eco_mode_off()
+            self._attr_preset_mode = preset_mode
+            self._set_pending("target_temperature", temperature)
+            return
         self._attr_preset_mode = preset_mode
         self.async_write_ha_state()
 
@@ -169,6 +174,10 @@ class HottohClimate(HottohEntity, ClimateEntity, RestoreEntity):
             self.api.set_on()
         elif hvac_mode == HVACMode.OFF:
             self.api.set_off()
+        else:
+            return
+        self._set_pending("hvac_mode", hvac_mode)
 
     async def async_set_fan_mode(self, fan_mode: str) -> None:
         self.api.set_speed_fan_1(int(fan_mode))
+        self._set_pending("fan_mode", fan_mode)
