@@ -47,6 +47,7 @@ async def test_entities(
     assert climate.attributes["hvac_action"] == "heating"
     assert climate.attributes["fan_modes"] == ["0", "1", "2", "3", "4", "5"]
     assert climate.attributes["fan_mode"] == "3"
+    assert (climate.attributes["min_temp"], climate.attributes["max_temp"]) == (15, 30)
 
     smoke = hass.states.get(_entity_id(hass, "sensor", "Stove CMG_smoke_temperature"))
     assert smoke.state == "123.4"

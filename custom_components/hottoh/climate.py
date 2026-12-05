@@ -31,8 +31,6 @@ from .entity import HottohEntity
 
 PARALLEL_UPDATES = 0
 
-DEFAULT_MIN_TEMP = 15
-DEFAULT_MAX_TEMP = 30
 
 # hottohpy get_action() -> HVACAction
 _ACTIONS = {
@@ -77,6 +75,9 @@ class HottohClimate(HottohEntity, ClimateEntity, RestoreEntity):
     _attr_name = None
     _attr_translation_key = "stove"
     _attr_hvac_modes = [HVACMode.HEAT, HVACMode.OFF]
+    # The stove accepts 5-55 °C; keep a sensible range for a room.
+    _attr_min_temp = 15
+    _attr_max_temp = 30
     _attr_target_temperature_step = PRECISION_HALVES
     _attr_temperature_unit = UnitOfTemperature.CELSIUS
     _attr_preset_mode = PRESET_NONE
@@ -116,16 +117,6 @@ class HottohClimate(HottohEntity, ClimateEntity, RestoreEntity):
     @property
     def target_temperature(self) -> float:
         return self.api.get_set_temperature_room_1()
-
-    @property
-    def min_temp(self) -> float:
-        value = self.api.get_set_min_temperature_room_1()
-        return value if value > 0 else DEFAULT_MIN_TEMP
-
-    @property
-    def max_temp(self) -> float:
-        value = self.api.get_set_max_temperature_room_1()
-        return value if value > 0 else DEFAULT_MAX_TEMP
 
     @property
     def hvac_mode(self) -> HVACMode:
