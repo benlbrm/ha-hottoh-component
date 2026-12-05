@@ -1,24 +1,17 @@
 {
   "domain": "hottoh",
-  "version": "2024.9.1",
   "name": "HottoH",
+  "codeowners": ["@benlbrm"],
   "config_flow": true,
-  "documentation": "https://github.com/benlbrm/ha-hottoh-component",
-  "issue_tracker": "https://github.com/benlbrm/ha-hottoh-component/issues",
-  "requirements": [
-    "hottohpy==0.0.28"
-  ],
-  "ssdp": [],
-  "zeroconf": [],
-  "homekit": {},
-  "dependencies": [],
-  "codeowners": [
-    "@benlbrm"
-  ],
   "dhcp": [
     {
       "macaddress": "C49300*"
     }
   ],
-  "iot_class": "local_polling"
+  "documentation": "https://github.com/benlbrm/ha-hottoh-component",
+  "iot_class": "local_push",
+  "issue_tracker": "https://github.com/benlbrm/ha-hottoh-component/issues",
+  "loggers": ["hottohpy"],
+  "requirements": ["hottohpy==0.1.0"],
+  "version": "2026.12.0"
 }

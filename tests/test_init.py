@@ -1,0 +1,157 @@
+"""Tests for the HottoH entities, push updates and lifecycle."""
+
+from __future__ import annotations
+
+import asyncio
+
+from pytest_homeassistant_custom_component.common import MockConfigEntry
+
+from custom_components.hottoh.const import DOMAIN
+from homeassistant.config_entries import ConfigEntryState
+from homeassistant.core import HomeAssistant
+from homeassistant.helpers import entity_registry as er
+
+from .fake_stove import FakeStove
+
+
+async def _wait(predicate, timeout: float = 5) -> bool:
+    for _ in range(int(timeout / 0.05)):
+        if predicate():
+            return True
+        await asyncio.sleep(0.05)
+    return False
+
+
+def _entity_id(hass: HomeAssistant, platform: str, unique_id: str) -> str:
+    entity_id = er.async_get(hass).async_get_entity_id(platform, DOMAIN, unique_id)
+    assert entity_id is not None, unique_id
+    return entity_id
+
+
+async def _setup(hass: HomeAssistant, entry: MockConfigEntry) -> None:
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+
+
+async def test_entities(
+    hass: HomeAssistant, config_entry: MockConfigEntry, stove: FakeStove
+) -> None:
+    """Entities keep their unique ids and expose the stove values."""
+    await _setup(hass, config_entry)
+
+    climate = hass.states.get(_entity_id(hass, "climate", "hottohStove CMG"))
+    assert climate.state == "heat"
+    assert climate.attributes["current_temperature"] == 21.5
+    assert climate.attributes["temperature"] == 20.0
+    assert climate.attributes["hvac_action"] == "heating"
+    assert climate.attributes["fan_modes"] == ["0", "1", "2", "3", "4", "5"]
+    assert climate.attributes["fan_mode"] == "3"
+
+    smoke = hass.states.get(_entity_id(hass, "sensor", "Stove CMG_smoke_temperature"))
+    assert smoke.state == "123.4"
+    assert smoke.attributes["unit_of_measurement"] == "°C"
+    assert hass.states.get(_entity_id(hass, "sensor", "Stove CMG_action")).state == (
+        "heating"
+    )
+    # 2 fans: sensors and settings for both (#10).
+    _entity_id(hass, "sensor", "Stove CMG_speed_fan_2")
+    fan2 = hass.states.get(_entity_id(hass, "number", "Stove CMG_set_speed_fan_2"))
+    assert float(fan2.state) == 2
+    assert fan2.attributes["max"] == 6
+    assert not er.async_get(hass).async_get_entity_id(
+        "number", DOMAIN, "Stove CMG_set_speed_fan_3"
+    )
+    power = hass.states.get(_entity_id(hass, "number", "Stove CMG_set_power_level"))
+    assert power.attributes["min"] == 1
+    assert power.attributes["max"] == 5
+
+    assert hass.states.get(_entity_id(hass, "switch", "Stove CMG_is_on")).state == "on"
+    assert (
+        hass.states.get(_entity_id(hass, "switch", "Stove CMG_is_eco_mode")).state
+        == "off"
+    )
+    assert await hass.config_entries.async_unload(config_entry.entry_id)
+
+
+async def test_push_update(
+    hass: HomeAssistant, config_entry: MockConfigEntry, stove: FakeStove
+) -> None:
+    """A change on the stove reaches HA without polling."""
+    await _setup(hass, config_entry)
+    entity_id = _entity_id(hass, "climate", "hottohStove CMG")
+
+    stove.room_temp = 223
+    assert await _wait(
+        lambda: hass.states.get(entity_id).attributes["current_temperature"] == 22.3,
+        timeout=3,
+    )
+    assert await hass.config_entries.async_unload(config_entry.entry_id)
+
+
+async def test_set_half_degree(
+    hass: HomeAssistant, config_entry: MockConfigEntry, stove: FakeStove
+) -> None:
+    """A setpoint of 20.5 °C is sent as 205 and shows up quickly."""
+    await _setup(hass, config_entry)
+    entity_id = _entity_id(hass, "climate", "hottohStove CMG")
+
+    await hass.services.async_call(
+        "climate",
+        "set_temperature",
+        {"entity_id": entity_id, "temperature": 20.5},
+        blocking=True,
+    )
+    assert await _wait(
+        lambda: hass.states.get(entity_id).attributes["temperature"] == 20.5,
+        timeout=3,
+    )
+    assert ["3", "205"] in stove.writes
+    assert await hass.config_entries.async_unload(config_entry.entry_id)
+
+
+async def test_number_and_legacy_service(
+    hass: HomeAssistant, config_entry: MockConfigEntry, stove: FakeStove
+) -> None:
+    """Power level from the number entity (#7) and the legacy service."""
+    await _setup(hass, config_entry)
+
+    await hass.services.async_call(
+        "number",
+        "set_value",
+        {
+            "entity_id": _entity_id(hass, "number", "Stove CMG_set_power_level"),
+            "value": 4,
+        },
+        blocking=True,
+    )
+    await hass.services.async_call(
+        DOMAIN, "set_speed_fan_2", {"value": 1}, blocking=True
+    )
+    assert await _wait(
+        lambda: ["2", "4"] in stove.writes and ["6", "1"] in stove.writes
+    )
+    assert await hass.config_entries.async_unload(config_entry.entry_id)
+
+
+async def test_unload_releases_the_connection(
+    hass: HomeAssistant, config_entry: MockConfigEntry, stove: FakeStove
+) -> None:
+    """Unloading closes the single connection of the module."""
+    await _setup(hass, config_entry)
+    assert stove.active == 1
+
+    assert await hass.config_entries.async_unload(config_entry.entry_id)
+    assert config_entry.state is ConfigEntryState.NOT_LOADED
+    assert await _wait(lambda: stove.active == 0, timeout=2)
+
+
+async def test_setup_retry_when_unreachable(
+    hass: HomeAssistant, config_entry: MockConfigEntry, stove: FakeStove
+) -> None:
+    """An unreachable stove makes the setup retry later."""
+    stove.close()
+    config_entry.add_to_hass(hass)
+    await hass.config_entries.async_setup(config_entry.entry_id)
+    await hass.async_block_till_done()
+    assert config_entry.state is ConfigEntryState.SETUP_RETRY

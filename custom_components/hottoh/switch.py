@@ -1,120 +1,94 @@
-"""Support for Hottoh Climate Entity."""
-from datetime import timedelta
-import logging
+"""Switches of a HottoH stove."""
 
-from homeassistant.components.switch import SwitchEntity
+from __future__ import annotations
 
-from .const import DOMAIN, HOTTOH_SESSION
-from . import HottohEntity
+from collections.abc import Callable
+from dataclasses import dataclass
+from typing import Any
 
-_LOGGER = logging.getLogger(__name__)
+from hottohpy import Hottoh
 
+from homeassistant.components.switch import SwitchEntity, SwitchEntityDescription
+from homeassistant.core import HomeAssistant
+from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
-async def async_setup_entry(hass, config_entry, async_add_entities):
-    """Add sensors for passed config_entry in HA."""
-    domain_data = hass.data[DOMAIN][config_entry.entry_id]
-    hottoh = domain_data[HOTTOH_SESSION]
+from .coordinator import HottohConfigEntry, HottohCoordinator
+from .entity import HottohEntity
 
-    switch_on = HottohIsOnSwitch(hottoh)
-    eco_mode = HottohEcoModeSwitch(hottoh)
-    chrono_mode = HottohChronoModeSwitch(hottoh)
-
-    async_add_entities([switch_on, eco_mode, chrono_mode], True)
+PARALLEL_UPDATES = 0
 
 
-class HottohIsOnSwitch(HottohEntity, SwitchEntity):
-    """Representation of a Hottoh Status"""
+@dataclass(frozen=True, kw_only=True)
+class HottohSwitchDescription(SwitchEntityDescription):
+    """Describe a HottoH switch."""
 
-    def __init__(self, hottoh):
-        """Initialize the Sensor."""
-        HottohEntity.__init__(self, hottoh)
-        SwitchEntity.__init__(self)
-        self.api = hottoh
-
-    @property
-    def name(self):
-        return self.api.get_name() + " " + "is_on"
-
-    @property
-    def unique_id(self):
-        return self.api.get_name() + "_" + "is_on"
-
-    @property
-    def icon(self):
-        if self.api.get_is_on():
-            return "mdi:fireplace"
-        return "mdi:fireplace-off"
-
-    @property
-    def is_on(self):
-        return self.api.get_is_on()
-
-    def turn_on(self):
-        self.api.set_on()
-
-    def turn_off(self):
-        self.api.set_off()
+    is_on_fn: Callable[[Hottoh], bool]
+    on_fn: Callable[[Hottoh], object]
+    off_fn: Callable[[Hottoh], object]
 
 
-class HottohEcoModeSwitch(HottohEntity, SwitchEntity):
-    """Representation of a Hottoh Status"""
-
-    def __init__(self, hottoh):
-        """Initialize the Sensor."""
-        HottohEntity.__init__(self, hottoh)
-        SwitchEntity.__init__(self)
-        self.api = hottoh
-
-    @property
-    def name(self):
-        return self.api.get_name() + " " + "is_eco_mode"
-
-    @property
-    def unique_id(self):
-        return self.api.get_name() + "_" + "is_eco_mode"
-
-    @property
-    def icon(self):
-        return "mdi:leaf"
-
-    @property
-    def is_on(self):
-        return self.api.get_eco_mode()
-
-    def turn_on(self):
-        self.api.set_eco_mode_on()
-
-    def turn_off(self):
-        self.api.set_eco_mode_off()
+SWITCHES = [
+    HottohSwitchDescription(
+        key="is_on",
+        translation_key="power",
+        is_on_fn=lambda api: api.get_is_on(),
+        on_fn=lambda api: api.set_on(),
+        off_fn=lambda api: api.set_off(),
+    ),
+    HottohSwitchDescription(
+        key="is_eco_mode",
+        translation_key="eco_mode",
+        icon="mdi:leaf",
+        is_on_fn=lambda api: api.get_eco_mode(),
+        on_fn=lambda api: api.set_eco_mode_on(),
+        off_fn=lambda api: api.set_eco_mode_off(),
+    ),
+    HottohSwitchDescription(
+        key="is_chrono_mode",
+        translation_key="chrono_mode",
+        icon="mdi:calendar-clock",
+        is_on_fn=lambda api: api.get_chrono_mode(),
+        on_fn=lambda api: api.set_chrono_mode_on(),
+        off_fn=lambda api: api.set_chrono_mode_off(),
+    ),
+]
 
 
-class HottohChronoModeSwitch(HottohEntity, SwitchEntity):
-    """Representation of a Hottoh Status"""
+async def async_setup_entry(
+    hass: HomeAssistant,
+    entry: HottohConfigEntry,
+    async_add_entities: AddConfigEntryEntitiesCallback,
+) -> None:
+    """Add the switches."""
+    async_add_entities(
+        HottohSwitch(entry.runtime_data, description) for description in SWITCHES
+    )
 
-    def __init__(self, hottoh):
-        """Initialize the Sensor."""
-        HottohEntity.__init__(self, hottoh)
-        SwitchEntity.__init__(self)
-        self.api = hottoh
+
+class HottohSwitch(HottohEntity, SwitchEntity):
+    """A switch of the stove."""
+
+    entity_description: HottohSwitchDescription
+
+    def __init__(
+        self, coordinator: HottohCoordinator, description: HottohSwitchDescription
+    ) -> None:
+        super().__init__(coordinator, description.key)
+        self.entity_description = description
 
     @property
-    def name(self):
-        return self.api.get_name() + " " + "is_chrono_mode"
+    def is_on(self) -> bool:
+        return self.entity_description.is_on_fn(self.api)
 
     @property
-    def unique_id(self):
-        return self.api.get_name() + "_" + "is_chrono_mode"
+    def icon(self) -> str | None:
+        if self.entity_description.key == "is_on":
+            return "mdi:fireplace" if self.is_on else "mdi:fireplace-off"
+        return self.entity_description.icon
 
-    @property
-    def icon(self):
-        return "mdi:watch"
+    # hottohpy only queues the command (non blocking): safe in the event loop.
+    async def async_turn_on(self, **kwargs: Any) -> None:
+        self.entity_description.on_fn(self.api)
 
-    @property
-    def is_on(self):
-        return self.api.get_chrono_mode()
-
-    def turn_on(self):
-        self.api.set_chrono_mode_on()
-
-    def turn_off(self):
-        self.api.set_chrono_mode_off()
+    async def async_turn_off(self, **kwargs: Any) -> None:
+        self.entity_description.off_fn(self.api)
