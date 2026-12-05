@@ -78,7 +78,7 @@ class HottohSwitch(HottohEntity, SwitchEntity):
 
     @property
     def is_on(self) -> bool:
-        return self.entity_description.is_on_fn(self.api)
+        return self._optimistic("is_on", self.entity_description.is_on_fn(self.api))
 
     @property
     def icon(self) -> str | None:
@@ -89,6 +89,8 @@ class HottohSwitch(HottohEntity, SwitchEntity):
     # hottohpy only queues the command (non blocking): safe in the event loop.
     async def async_turn_on(self, **kwargs: Any) -> None:
         self.entity_description.on_fn(self.api)
+        self._set_pending("is_on", True)
 
     async def async_turn_off(self, **kwargs: Any) -> None:
         self.entity_description.off_fn(self.api)
+        self._set_pending("is_on", False)

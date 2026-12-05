@@ -13,5 +13,5 @@
   "issue_tracker": "https://github.com/benlbrm/ha-hottoh-component/issues",
   "loggers": ["hottohpy"],
   "requirements": ["hottohpy==2026.12.2"],
-  "version": "2026.12.0"
+  "version": "2026.12.1"
 }

@@ -28,3 +28,6 @@ CONNECT_TIMEOUT = 20
 DISCONNECT_TIMEOUT = 5
 
 DEFAULT_FAN_MAX = 6
+
+# Seconds a requested value is shown while the stove has not reported it.
+OPTIMISTIC_TIMEOUT = 20
