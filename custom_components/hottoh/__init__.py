@@ -2,222 +2,114 @@
 
 from __future__ import annotations
 
-import asyncio
-from datetime import timedelta
-import logging
-import async_timeout
+from hottohpy import Hottoh
+import voluptuous as vol
 
-from homeassistant import exceptions
-from homeassistant.config_entries import ConfigEntry
-from homeassistant.const import (
-    CONF_HOST,
-    CONF_PORT,
-    CONF_NAME,
-    EVENT_HOMEASSISTANT_STOP,
+from homeassistant.config_entries import ConfigEntryState
+from homeassistant.const import CONF_HOST, CONF_PORT, EVENT_HOMEASSISTANT_STOP
+from homeassistant.core import Event, HomeAssistant, ServiceCall
+from homeassistant.exceptions import ConfigEntryNotReady
+from homeassistant.helpers import config_validation as cv
+from homeassistant.helpers.typing import ConfigType
+
+from .const import DOMAIN, PLATFORMS
+from .coordinator import (
+    CannotConnect,
+    HottohConfigEntry,
+    HottohCoordinator,
+    async_connect,
+    async_disconnect,
+    entry_config,
 )
 
-from homeassistant.core import HomeAssistant
-from homeassistant.helpers.entity import Entity
+CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
-from .const import DOMAIN, PLATFORMS, HOTTOH_SESSION, CANCEL_STOP
-from hottohpy import Hottoh, HottohConnectionError
+SERVICE_VALUE_SCHEMA = vol.Schema({vol.Required("value"): vol.Coerce(float)})
 
-_LOGGER = logging.getLogger(__name__)
+# Legacy services, kept for existing automations. Prefer the entities.
+_VALUE_SERVICES = {
+    "set_temperature": lambda api, v: api.set_temperature(v),
+    "set_power_level": lambda api, v: api.set_power_level(int(v)),
+    "set_speed_fan_1": lambda api, v: api.set_speed_fan_1(int(v)),
+    "set_speed_fan_2": lambda api, v: api.set_speed_fan_2(int(v)),
+    "set_speed_fan_3": lambda api, v: api.set_speed_fan_3(int(v)),
+}
+_SIMPLE_SERVICES = {
+    "eco_mode_turn_on": lambda api: api.set_eco_mode_on(),
+    "eco_mode_turn_off": lambda api: api.set_eco_mode_off(),
+    "chrono_mode_turn_on": lambda api: api.set_chrono_mode_on(),
+    "chrono_mode_turn_off": lambda api: api.set_chrono_mode_off(),
+    "turn_on": lambda api: api.set_on(),
+    "turn_off": lambda api: api.set_off(),
+}
 
-# async def async_setup(hass: HomeAssistant, config: dict):
-#     """Set up the Hottoh component."""
-#     hass.data.setdefault(DOMAIN, {})
-#     return True
+
+def _loaded_apis(hass: HomeAssistant) -> list[Hottoh]:
+    return [
+        entry.runtime_data.api
+        for entry in hass.config_entries.async_entries(DOMAIN)
+        if entry.state is ConfigEntryState.LOADED
+    ]
 
 
-async def async_setup_entry(hass: HomeAssistant, config_entry: ConfigEntry) -> bool:
-    """Set up HottoH from a config entry."""
+async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
+    """Register the services (they act on every configured stove)."""
 
-    hottoh = Hottoh(
-        address=config_entry.data[CONF_HOST],
-        port=config_entry.data[CONF_PORT],
-    )
+    for name, action in _VALUE_SERVICES.items():
 
-    try:
-        if not await async_connect_or_timeout(hass, hottoh):
-            return False
-    except CannotConnect as err:
-        raise exceptions.ConfigEntryNotReady from err
+        async def _value_service(call: ServiceCall, action=action) -> None:
+            for api in _loaded_apis(hass):
+                action(api, call.data["value"])
 
-    async def _async_disconnect_hottoh(event):
-        await async_disconnect_or_timeout(hass, hottoh)
+        hass.services.async_register(
+            DOMAIN, name, _value_service, schema=SERVICE_VALUE_SCHEMA
+        )
 
-    cancel_stop = hass.bus.async_listen_once(
-        EVENT_HOMEASSISTANT_STOP, _async_disconnect_hottoh
-    )
+    for name, action in _SIMPLE_SERVICES.items():
 
-    hass.data.setdefault(DOMAIN, {})
-    hass.data[DOMAIN][config_entry.entry_id] = {
-        HOTTOH_SESSION: hottoh,
-        CANCEL_STOP: cancel_stop,
-    }
+        async def _simple_service(call: ServiceCall, action=action) -> None:
+            for api in _loaded_apis(hass):
+                action(api)
 
-    # for component in PLATFORMS:
-    #     hass.async_create_task(
-    #         hass.config_entries.async_forward_entry_setups(config_entry, component)
-    #     )
-    await hass.config_entries.async_forward_entry_setups(config_entry, PLATFORMS)
-
-    if not config_entry.update_listeners:
-        config_entry.add_update_listener(async_update_options)
-
-    def stoveSetTemperature(call) -> None:
-        """Set Stove Temperature."""
-        hottoh.set_temperature(call.data["value"])
-
-    def stoveSetPowerLevel(call) -> None:
-        """Set Stove Power Level."""
-        hottoh.set_power_level(call.data["value"])
-
-    def stoveSetSpeedFan1(call) -> None:
-        """Set Stove Fan 1 Speed."""
-        hottoh.set_speed_fan_1(call.data["value"])
-
-    def stoveSetSpeedFan2(call) -> None:
-        """Set Stove Fan 2 Speed."""
-        hottoh.set_speed_fan_2(call.data["value"])
-
-    def stoveSetSpeedFan3(call) -> None:
-        """Set Stove Fan 3 Speed."""
-        hottoh.set_speed_fan_3(call.data["value"])
-
-    def stoveSetEcoModeOn(call) -> None:
-        """Set Stove Eco Mode On."""
-        hottoh.set_eco_mode_on()
-
-    def stoveSetEcoModeOff(call) -> None:
-        """Set Stove Eco Mode Off."""
-        hottoh.set_eco_mode_off()
-
-    def stoveSetChronoModeOn(call) -> None:
-        """Set Stove Chrono Mode On."""
-        hottoh.set_chrono_mode_on()
-
-    def stoveSetChronoModeOff(call) -> None:
-        """Set Stove Chrono Mode Off."""
-        hottoh.set_chrono_mode_off()
-
-    def stoveSetOn(call) -> None:
-        """Set Stove On."""
-        hottoh.set_on()
-
-    def stoveSetOff(call) -> None:
-        """Set Stove Off."""
-        hottoh.set_off()
-
-    # Register our service with Home Assistant.
-    hass.services.async_register(DOMAIN, "set_temperature", stoveSetTemperature)
-    hass.services.async_register(DOMAIN, "set_power_level", stoveSetPowerLevel)
-    hass.services.async_register(DOMAIN, "eco_mode_turn_on", stoveSetEcoModeOn)
-    hass.services.async_register(DOMAIN, "eco_mode_turn_off", stoveSetEcoModeOff)
-    hass.services.async_register(DOMAIN, "chrono_mode_turn_on", stoveSetChronoModeOn)
-    hass.services.async_register(DOMAIN, "chrono_mode_turn_off", stoveSetChronoModeOff)
-    hass.services.async_register(DOMAIN, "turn_on", stoveSetOn)
-    hass.services.async_register(DOMAIN, "turn_off", stoveSetOff)
-
-    if hottoh.getFanNumber() == 1:
-        hass.services.async_register(DOMAIN, "set_speed_fan_1", stoveSetSpeedFan1)
-    if hottoh.getFanNumber() == 2:
-        hass.services.async_register(DOMAIN, "set_speed_fan_1", stoveSetSpeedFan1)
-        hass.services.async_register(DOMAIN, "set_speed_fan_2", stoveSetSpeedFan2)
-    if hottoh.getFanNumber() == 3:
-        hass.services.async_register(DOMAIN, "set_speed_fan_1", stoveSetSpeedFan1)
-        hass.services.async_register(DOMAIN, "set_speed_fan_2", stoveSetSpeedFan2)
-        hass.services.async_register(DOMAIN, "set_speed_fan_3", stoveSetSpeedFan3)
+        hass.services.async_register(DOMAIN, name, _simple_service)
 
     return True
 
 
-async def async_unload_entry(hass: HomeAssistant, config_entry: ConfigEntry) -> bool:
+async def async_setup_entry(hass: HomeAssistant, entry: HottohConfigEntry) -> bool:
+    """Set up HottoH from a config entry."""
+    conf = entry_config(entry)
+    api = Hottoh(address=conf[CONF_HOST], port=conf[CONF_PORT])
+
+    try:
+        await async_connect(hass, api)
+    except CannotConnect as err:
+        raise ConfigEntryNotReady(str(err)) from err
+
+    coordinator = HottohCoordinator(hass, entry, api)
+    entry.runtime_data = coordinator
+
+    async def _async_stop(event: Event) -> None:
+        await async_disconnect(hass, api)
+
+    entry.async_on_unload(
+        hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STOP, _async_stop)
+    )
+    entry.async_on_unload(entry.add_update_listener(_async_update_options))
+
+    await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+    coordinator.async_start_listening()
+    return True
+
+
+async def async_unload_entry(hass: HomeAssistant, entry: HottohConfigEntry) -> bool:
     """Unload a config entry."""
-    for component in PLATFORMS:
-        unload_ok = await hass.config_entries.async_forward_entry_unload(
-            config_entry, component
-        )
-
+    unload_ok = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
     if unload_ok:
-        domain_data = hass.data[DOMAIN][config_entry.entry_id]
-        domain_data[CANCEL_STOP]()
-        await async_disconnect_or_timeout(hass, hottoh=domain_data[HOTTOH_SESSION])
-        hass.data[DOMAIN].pop(config_entry.entry_id)
-
+        await async_disconnect(hass, entry.runtime_data.api)
     return unload_ok
 
 
-async def async_connect_or_timeout(hass, hottoh):
-    """Connect to HottoH."""
-    try:
-        name = None
-        with async_timeout.timeout(10):
-            _LOGGER.debug("Initialize connection to Hottoh")
-            if not hottoh.is_connected():
-                await hass.async_add_executor_job(hottoh.connect)
-            while not hottoh.is_connected() or name is None:
-                # Waiting for connection and check datas ready
-                name = hottoh.get_name()
-                if name:
-                    break
-                await asyncio.sleep(1)
-
-            name = hottoh.get_name()
-
-    except HottohConnectionError as err:
-        _LOGGER.debug("Error to connect to Hottoh: %s", err)
-        raise CannotConnect from err
-    except asyncio.TimeoutError as err:
-        # api looping if address or port incorrect and hottoh exist
-        await async_disconnect_or_timeout(hass, hottoh)
-        _LOGGER.debug("Timeout expired: %s", err)
-        raise CannotConnect from err
-
-    return {HOTTOH_SESSION: hottoh, CONF_NAME: name}
-
-
-async def async_disconnect_or_timeout(hass, hottoh):
-    """Disconnect to Hottoh."""
-    _LOGGER.debug("Disconnect Hottoh")
-    with async_timeout.timeout(3):
-        await hass.async_add_executor_job(hottoh.disconnect)
-    return True
-
-
-async def async_update_options(hass, config_entry):
-    """Update options."""
-    await hass.config_entries.async_reload(config_entry.entry_id)
-
-
-class CannotConnect(exceptions.HomeAssistantError):
-    """Error to indicate we cannot connect."""
-
-
-class HottohEntity(Entity):
-    SCAN_INTERVAL = timedelta(seconds=10)
-
-    def __init__(self, hottoh):
-        """Initialize the Climate."""
-        Entity.__init__(self)
-        self.api = hottoh
-
-    @property
-    def should_poll(self):
-        return True
-
-    @property
-    def available(self):
-        return self.api.is_connected()
-
-    @property
-    def device_info(self):
-        """Return information to link this entity with the correct device."""
-        return {
-            "identifiers": {(DOMAIN, self.api.get_name())},
-            "name": self.api.get_name(),
-            "sw_version": self.api.get_firmware(),
-            "model": self.api.get_manufacturer(),
-            "manufacturer": self.api.get_manufacturer(),
-        }
+async def _async_update_options(hass: HomeAssistant, entry: HottohConfigEntry) -> None:
+    """Reload the entry when its options change."""
+    await hass.config_entries.async_reload(entry.entry_id)

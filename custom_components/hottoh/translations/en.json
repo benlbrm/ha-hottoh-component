@@ -1,50 +1,109 @@
 {
-    "config": {
-        "abort": {
-            "already_configured": "Device is already configured"
-        },
-        "error": {
-            "cannot_connect": "Failed to connect",
-            "invalid_auth": "Invalid authentication",
-            "unknown": "Unexpected error"
-        },
-        "step": {
-            "user": {
-                "data": {
-                    "host": "Host",
-                    "password": "Password",
-                    "username": "Username",
-                    "away_temp": "Away Temp",
-                    "comfort_temp": "Comfort Temp",
-                    "eco_temp": "Eco Temp"
-                },
-                "description": "Configuration of Hottoh device",
-                "title": "Hottoh"
-            }
-        }
+  "config": {
+    "flow_title": "HottoH ({host})",
+    "abort": {
+      "already_configured": "This stove is already configured"
     },
-    "options": {
-        "abort": {
-            "already_configured": "Device is already configured"
+    "error": {
+      "cannot_connect": "Unable to connect to the stove. The wifi module accepts a single connection: close the mobile app or any other client, then try again.",
+      "unknown": "Unexpected error"
+    },
+    "step": {
+      "user": {
+        "title": "HottoH",
+        "description": "Connection to the stove wifi module and temperatures of the presets.",
+        "data": {
+          "host": "Host",
+          "port": "Port",
+          "away_temp": "Away temperature",
+          "comfort_temp": "Comfort temperature",
+          "eco_temp": "Eco temperature"
         },
-        "error": {
-            "cannot_connect": "Failed to connect",
-            "invalid_auth": "Invalid authentication",
-            "unknown": "Unexpected error"
-        },
-        "step": {
-            "user": {
-                "data": {
-                    "host": "Host",
-                    "password": "Password",
-                    "username": "Username",
-                    "away_temp": "Away Temp",
-                    "comfort_temp": "Comfort Temp",
-                    "eco_temp": "Eco Temp"
-                },
-                "description": "Configuration of Hottoh device",
-                "title": "Hottoh"
-            }
+        "data_description": {
+          "host": "IP address of the stove wifi module.",
+          "port": "TCP port of the wifi module (5001 by default)."
         }
+      }
     }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "HottoH",
+        "description": "The integration reloads after saving.",
+        "data": {
+          "host": "Host",
+          "port": "Port",
+          "away_temp": "Away temperature",
+          "comfort_temp": "Comfort temperature",
+          "eco_temp": "Eco temperature"
+        },
+        "data_description": {
+          "host": "IP address of the stove wifi module.",
+          "port": "TCP port of the wifi module (5001 by default)."
+        }
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "action": {
+        "name": "Action"
+      },
+      "smoke_temperature": {
+        "name": "Smoke temperature"
+      },
+      "speed_fan_smoke": {
+        "name": "Smoke fan speed"
+      },
+      "temperature_room_1": {
+        "name": "Room temperature 1"
+      },
+      "temperature_room_2": {
+        "name": "Room temperature 2"
+      },
+      "temperature_room_3": {
+        "name": "Room temperature 3"
+      },
+      "water_temperature": {
+        "name": "Water temperature"
+      },
+      "speed_fan": {
+        "name": "Fan {index} speed"
+      },
+      "air_ex": {
+        "name": "Air exchanger {index}"
+      },
+      "power_level": {
+        "name": "Power level"
+      },
+      "wifi": {
+        "name": "Wifi signal"
+      }
+    },
+    "number": {
+      "power_level": {
+        "name": "Power level setting"
+      },
+      "fan_speed": {
+        "name": "Fan {index} setting"
+      }
+    },
+    "switch": {
+      "power": {
+        "name": "Power"
+      },
+      "eco_mode": {
+        "name": "Eco mode"
+      },
+      "chrono_mode": {
+        "name": "Chrono mode"
+      }
+    },
+    "binary_sensor": {
+      "water_pump": {
+        "name": "Water pump"
+      }
+    }
+  }
 }

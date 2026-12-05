@@ -1,36 +1,38 @@
-"""Support for Hottoh Climate Entity."""
-import logging
+"""Binary sensors of a HottoH stove."""
 
-from homeassistant.components.binary_sensor import BinarySensorEntity
+from __future__ import annotations
 
-from .const import DOMAIN, HOTTOH_SESSION
-from . import HottohEntity
+from homeassistant.components.binary_sensor import (
+    BinarySensorDeviceClass,
+    BinarySensorEntity,
+)
+from homeassistant.core import HomeAssistant
+from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
-_LOGGER = logging.getLogger(__name__)
+from .coordinator import HottohConfigEntry
+from .entity import HottohEntity
 
-async def async_setup_entry(hass, config_entry, async_add_entities):
-    """Add sensors for passed config_entry in HA."""
-    domain_data = hass.data[DOMAIN][config_entry.entry_id]
-    hottoh = domain_data[HOTTOH_SESSION]
+PARALLEL_UPDATES = 0
 
-    entities = []
-    if hottoh.isPumpEnabled():
-        entities.append(HottohBinarySensor(hottoh, "water_pump", "mdi:pump"))
 
-    async_add_entities(entities, True)
+async def async_setup_entry(
+    hass: HomeAssistant,
+    entry: HottohConfigEntry,
+    async_add_entities: AddConfigEntryEntitiesCallback,
+) -> None:
+    """Add the binary sensors available on this stove."""
+    coordinator = entry.runtime_data
+    if coordinator.api.isPumpEnabled():
+        async_add_entities([HottohWaterPump(coordinator, "water_pump")])
 
-class HottohBinarySensor(HottohEntity, BinarySensorEntity):
-    """Representation of a Hottoh Binary Sensor"""
-    def __init__(self, hottoh, name, icon):
-        """Initialize the Sensor."""
-        HottohEntity.__init__(self, hottoh)
-        BinarySensorEntity.__init__(self)
-        self.api = hottoh
-        self.nameSet = name
-        self._attr_name = self.api.get_name() + ' ' + name
-        self._attr_icon = icon
-        self._attr_unique_id = self.api.get_name() + '_' + name
+
+class HottohWaterPump(HottohEntity, BinarySensorEntity):
+    """Water pump of a hydro stove."""
+
+    _attr_translation_key = "water_pump"
+    _attr_device_class = BinarySensorDeviceClass.RUNNING
+    _attr_icon = "mdi:pump"
 
     @property
-    def is_on(self):
-        return getattr(self.api, 'get_' + self.nameSet)()
+    def is_on(self) -> bool:
+        return self.api.get_water_pump()

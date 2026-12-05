@@ -1,185 +1,196 @@
-"""Support for Hottoh Climate Entity."""
+"""Sensors of a HottoH stove."""
 
-import logging
+from __future__ import annotations
 
-from homeassistant.components.sensor import SensorEntity
-from homeassistant.components.sensor.const import SensorDeviceClass
+from collections.abc import Callable
+from dataclasses import dataclass
+from typing import Any
 
-from homeassistant.const import UnitOfTemperature, PERCENTAGE
+from hottohpy import Hottoh
 
-from .const import DOMAIN, HOTTOH_SESSION
-from . import HottohEntity
+from homeassistant.components.sensor import (
+    SensorDeviceClass,
+    SensorEntity,
+    SensorEntityDescription,
+    SensorStateClass,
+)
+from homeassistant.const import (
+    PERCENTAGE,
+    REVOLUTIONS_PER_MINUTE,
+    SIGNAL_STRENGTH_DECIBELS_MILLIWATT,
+    EntityCategory,
+    UnitOfTemperature,
+)
+from homeassistant.core import HomeAssistant
+from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
-_LOGGER = logging.getLogger(__name__)
+from .coordinator import HottohConfigEntry, HottohCoordinator
+from .entity import HottohEntity
+
+PARALLEL_UPDATES = 0
 
 
-async def async_setup_entry(hass, config_entry, async_add_entities):
-    """Add sensors for passed config_entry in HA."""
-    domain_data = hass.data[DOMAIN][config_entry.entry_id]
-    hottoh = domain_data[HOTTOH_SESSION]
+@dataclass(frozen=True, kw_only=True)
+class HottohSensorDescription(SensorEntityDescription):
+    """Describe a HottoH sensor.
 
-    entities = []
-    entities.append(HottohActionSensor(hottoh))
-    entities.append(
-        HottohSensor(
-            hottoh,
-            "smoke_temperature",
-            "mdi:smoke",
-            SensorDeviceClass.TEMPERATURE,
-            UnitOfTemperature.CELSIUS,
-        )
+    The value is read with hottohpy ``get_<key>()``; ``get_set_<key>``,
+    ``get_set_min_<key>`` and ``get_set_max_<key>``, when they exist, are
+    exposed as attributes.
+    """
+
+    enabled_fn: Callable[[Hottoh], bool] = lambda api: True
+    value_fn: Callable[[Hottoh], Any] | None = None
+    with_setpoints: bool = True
+
+
+def _temperature(key: str, icon: str, **kwargs: Any) -> HottohSensorDescription:
+    return HottohSensorDescription(
+        key=key,
+        translation_key=key,
+        icon=icon,
+        device_class=SensorDeviceClass.TEMPERATURE,
+        native_unit_of_measurement=UnitOfTemperature.CELSIUS,
+        state_class=SensorStateClass.MEASUREMENT,
+        **kwargs,
     )
-    entities.append(HottohSensor(hottoh, "speed_fan_smoke", "mdi:fan", "", "g/m"))
 
-    if hottoh.isTempRoom1Enabled():
-        entities.append(
-            HottohSensor(
-                hottoh,
-                "temperature_room_1",
-                "mdi:thermometer",
-                SensorDeviceClass.TEMPERATURE,
-                UnitOfTemperature.CELSIUS,
-            )
-        )
-    if hottoh.isTempRoom2Enabled():
-        entities.append(
-            HottohSensor(
-                hottoh,
-                "temperature_room_2",
-                "mdi:thermometer",
-                SensorDeviceClass.TEMPERATURE,
-                UnitOfTemperature.CELSIUS,
-            )
-        )
-    if hottoh.isTempRoom3Enabled():
-        entities.append(
-            HottohSensor(
-                hottoh,
-                "temperature_room_3",
-                "mdi:thermometer",
-                SensorDeviceClass.TEMPERATURE,
-                UnitOfTemperature.CELSIUS,
-            )
-        )
-    if hottoh.isTempWaterEnabled():
-        entities.append(
-            HottohSensor(
-                hottoh,
-                "water_temperature",
-                "mdi:water-boiler",
-                SensorDeviceClass.TEMPERATURE,
-                UnitOfTemperature.CELSIUS,
-            )
-        )
 
-    for fan in range(1, hottoh.getFanNumber() + 1):
-        entities.append(
-            HottohSensor(
-                hottoh,
-                "speed_fan_" + str(fan),
+def _percent(key: str, translation_key: str, icon: str, **kwargs: Any):
+    return HottohSensorDescription(
+        key=key,
+        translation_key=translation_key,
+        icon=icon,
+        native_unit_of_measurement=PERCENTAGE,
+        state_class=SensorStateClass.MEASUREMENT,
+        **kwargs,
+    )
+
+
+def _wifi(api: Hottoh) -> float | None:
+    try:
+        return float(api.get_wifi())
+    except (TypeError, ValueError):
+        return None
+
+
+SENSORS: list[HottohSensorDescription] = [
+    HottohSensorDescription(
+        key="action",
+        translation_key="action",
+        icon="mdi:information-outline",
+        with_setpoints=False,
+    ),
+    _temperature("smoke_temperature", "mdi:smoke"),
+    HottohSensorDescription(
+        key="speed_fan_smoke",
+        translation_key="speed_fan_smoke",
+        icon="mdi:fan",
+        # "g/m" in previous versions: giri/minuto.
+        native_unit_of_measurement=REVOLUTIONS_PER_MINUTE,
+        state_class=SensorStateClass.MEASUREMENT,
+    ),
+    _temperature(
+        "temperature_room_1",
+        "mdi:thermometer",
+        enabled_fn=lambda api: api.isTempRoom1Enabled(),
+    ),
+    _temperature(
+        "temperature_room_2",
+        "mdi:thermometer",
+        enabled_fn=lambda api: api.isTempRoom2Enabled(),
+    ),
+    _temperature(
+        "temperature_room_3",
+        "mdi:thermometer",
+        enabled_fn=lambda api: api.isTempRoom3Enabled(),
+    ),
+    _temperature(
+        "water_temperature",
+        "mdi:water-boiler",
+        enabled_fn=lambda api: api.isTempWaterEnabled(),
+    ),
+    *(
+        sensor
+        for index in (1, 2, 3)
+        for sensor in (
+            _percent(
+                f"speed_fan_{index}",
+                "speed_fan",
                 "mdi:fan",
-                SensorDeviceClass.POWER_FACTOR,
-                PERCENTAGE,
-            )
-        )
-        entities.append(
-            HottohSensor(
-                hottoh,
-                "air_ex_" + str(fan),
+                translation_placeholders={"index": str(index)},
+                enabled_fn=lambda api, i=index: api.getFanNumber() >= i,
+            ),
+            _percent(
+                f"air_ex_{index}",
+                "air_ex",
                 "mdi:air-filter",
-                SensorDeviceClass.POWER_FACTOR,
-                PERCENTAGE,
-            )
+                translation_placeholders={"index": str(index)},
+                enabled_fn=lambda api, i=index: api.getFanNumber() >= i,
+            ),
         )
+    ),
+    _percent("power_level", "power_level", "mdi:fire"),
+    HottohSensorDescription(
+        key="wifi",
+        translation_key="wifi",
+        device_class=SensorDeviceClass.SIGNAL_STRENGTH,
+        native_unit_of_measurement=SIGNAL_STRENGTH_DECIBELS_MILLIWATT,
+        state_class=SensorStateClass.MEASUREMENT,
+        entity_category=EntityCategory.DIAGNOSTIC,
+        entity_registry_enabled_default=False,
+        value_fn=_wifi,
+        with_setpoints=False,
+    ),
+]
 
-    entities.append(
-        HottohSensor(
-            hottoh, "power_level", "mdi:fan", SensorDeviceClass.POWER_FACTOR, PERCENTAGE
-        )
+
+async def async_setup_entry(
+    hass: HomeAssistant,
+    entry: HottohConfigEntry,
+    async_add_entities: AddConfigEntryEntitiesCallback,
+) -> None:
+    """Add the sensors available on this stove."""
+    coordinator = entry.runtime_data
+    async_add_entities(
+        HottohSensor(coordinator, description)
+        for description in SENSORS
+        if description.enabled_fn(coordinator.api)
     )
-
-    async_add_entities(entities, True)
 
 
 class HottohSensor(HottohEntity, SensorEntity):
-    """Representation of a Hottoh Sensor"""
+    """A measure of the stove."""
 
-    def __init__(self, hottoh, name, icon, device_class, unit_of_measurement):
-        """Initialize the Sensor."""
-        HottohEntity.__init__(self, hottoh)
-        SensorEntity.__init__(self)
-        self.api = hottoh
-        self.nameSet = name
-        self._attr_name = self.api.get_name() + " " + name
-        self._attr_icon = icon
-        self._attr_device_class = device_class
-        self._attr_unit_of_measurement = unit_of_measurement
-        self._attr_unique_id = self.api.get_name() + "_" + name
+    entity_description: HottohSensorDescription
 
-    @property
-    def state(self):
-        return getattr(self.api, "get_" + self.nameSet)()
+    def __init__(
+        self, coordinator: HottohCoordinator, description: HottohSensorDescription
+    ) -> None:
+        super().__init__(coordinator, description.key)
+        self.entity_description = description
+
+    def _read(self, prefix: str) -> Any:
+        getter = getattr(self.api, f"{prefix}{self.entity_description.key}", None)
+        return getter() if getter is not None else None
 
     @property
-    def state_class(self):
-        return "measurement"
+    def native_value(self) -> Any:
+        if self.entity_description.value_fn is not None:
+            return self.entity_description.value_fn(self.api)
+        return self._read("get_")
 
     @property
-    def min_temp(self):
-        """Return min value"""
-        try:
-            func = getattr(self.api, "get_set_min_" + self.nameSet)()
-        except AttributeError:
-            func = None
-        return func
-
-    @property
-    def max_temp(self):
-        """Return max value"""
-        try:
-            func = getattr(self.api, "get_set_max_" + self.nameSet)()
-        except AttributeError:
-            func = None
-        return func
-
-    @property
-    def set_temp(self):
-        """Return set value"""
-        try:
-            func = getattr(self.api, "get_set_" + self.nameSet)()
-        except AttributeError:
-            func = None
-        return func
-
-    @property
-    def extra_state_attributes(self):
-        attr = {}
-        if self.set_temp is not None:
-            attr["set_value"] = self.set_temp
-        if self.min_temp is not None:
-            attr["min_value"] = self.min_temp
-        if self.max_temp is not None:
-            attr["max_value"] = self.max_temp
-        return attr
-
-
-class HottohActionSensor(HottohEntity, SensorEntity):
-    """Representation of a Hottoh Status"""
-
-    def __init__(self, hottoh):
-        """Initialize the Sensor."""
-        HottohEntity.__init__(self, hottoh)
-        SensorEntity.__init__(self)
-        self.api = hottoh
-
-    @property
-    def name(self):
-        return self.api.get_name() + " " + "action"
-
-    @property
-    def unique_id(self):
-        return self.api.get_name() + "_" + "action"
-
-    @property
-    def state(self):
-        return self.api.get_action()
+    def extra_state_attributes(self) -> dict[str, Any] | None:
+        if not self.entity_description.with_setpoints:
+            return None
+        attributes = {
+            name: value
+            for name, prefix in (
+                ("set_value", "get_set_"),
+                ("min_value", "get_set_min_"),
+                ("max_value", "get_set_max_"),
+            )
+            if (value := self._read(prefix)) is not None
+        }
+        return attributes or None

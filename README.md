@@ -13,18 +13,29 @@
 
 Platform | Description
 -- | --
-`climate` | Climate entity to control the stove.
-`binary_sensor` | Water pump if available on the stove.
-`sensor` | Smoke temperature in °C.
-`sensor` | Fan Smoke Speed.
-`sensor` | Temperature Room 1 / 2 / 3, if available on the stove.
-`sensor` | Water temperature if available on the stove.
-`sensor` | Power Level.
-`sensor` | Speed Fan 1 / 2 / 3 if available on the stove.
-`switch` | Stove On / Off.
-`switch` | Eco Mode On / Off.
-`switch` | Chrono Mode On / Off.
+`climate` | Thermostat: on / off, target temperature, presets (away, eco, comfort), fan 1 speed.
+`number` | Power level setting, fan 1 / 2 / 3 speed settings (as many as the stove has).
+`switch` | Stove on / off, eco mode, chrono mode.
+`sensor` | Action, smoke temperature, smoke fan speed, power level.
+`sensor` | Room temperature 1 / 2 / 3 and water temperature, if available on the stove.
+`sensor` | Fan 1 / 2 / 3 speed and air exchanger, as many as the stove has.
+`sensor` | Wifi signal (diagnostic, disabled by default).
+`binary_sensor` | Water pump, if available on the stove.
 
+Values are pushed to Home Assistant as soon as the stove reports them
+(about every second), and commands are sent immediately.
+
+> **One connection only.** The wifi module of the stove accepts a single
+> TCP connection on port 5001. If the integration cannot connect, close the
+> mobile app or any other client (Jeedom, script...) and try again.
+
+### Services
+
+The `hottoh.*` services (`set_temperature`, `set_power_level`,
+`set_speed_fan_1/2/3`, `turn_on`, `turn_off`, `eco_mode_turn_on/off`,
+`chrono_mode_turn_on/off`) are kept for existing automations and act on every
+configured stove. For new automations, prefer the standard `climate`,
+`number` and `switch` actions on the entities.
 
 {% if not installed %}
 ## Installation
@@ -37,6 +48,17 @@ Platform | Description
 
 
 ## Configuration is done in the UI
+
+Host and port of the wifi module, and the temperatures of the presets. They
+can be changed later with **Configure** on the integration.
+
+## Development
+
+```shell
+pip install -r requirements_test.txt
+pytest
+scripts/lint
+```
 
 <!---->
 

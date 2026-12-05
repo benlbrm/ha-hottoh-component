@@ -1,130 +1,143 @@
-"""Config flow for HottoH CMG integration."""
+"""Config flow for the HottoH integration."""
+
 from __future__ import annotations
 
 import logging
 from typing import Any
 
+from hottohpy import Hottoh
 import voluptuous as vol
 
-from homeassistant import config_entries
-from homeassistant.const import CONF_HOST, CONF_PORT, CONF_NAME
-from homeassistant.components.dhcp import IP_ADDRESS, MAC_ADDRESS
+from homeassistant.config_entries import ConfigFlow, ConfigFlowResult, OptionsFlow
+from homeassistant.const import CONF_HOST, CONF_PORT
 from homeassistant.core import HomeAssistant, callback
-from homeassistant.data_entry_flow import FlowResult
-from homeassistant.exceptions import HomeAssistantError
+from homeassistant.helpers.device_registry import format_mac
+from homeassistant.helpers.service_info.dhcp import DhcpServiceInfo
 
-from .const import DOMAIN, HOTTOH_DEFAULT_HOST, HOTTOH_DEFAULT_PORT, HOTTOH_SESSION, CONF_AWAY_TEMP, CONF_COMFORT_TEMP, CONF_ECO_TEMP
-from hottohpy import Hottoh
-from . import CannotConnect, async_connect_or_timeout, async_disconnect_or_timeout
+from .const import (
+    CONF_AWAY_TEMP,
+    CONF_COMFORT_TEMP,
+    CONF_ECO_TEMP,
+    DEFAULT_AWAY_TEMP,
+    DEFAULT_COMFORT_TEMP,
+    DEFAULT_ECO_TEMP,
+    DOMAIN,
+    HOTTOH_DEFAULT_HOST,
+    HOTTOH_DEFAULT_PORT,
+)
+from .coordinator import (
+    entry_config,
+    CannotConnect,
+    HottohConfigEntry,
+    async_connect,
+    async_disconnect,
+)
 
 _LOGGER = logging.getLogger(__name__)
 
-STEP_USER_DATA_SCHEMA = vol.Schema(
-    {
-        vol.Required(CONF_HOST, default=HOTTOH_DEFAULT_HOST): str,
-        vol.Required(CONF_PORT, default=HOTTOH_DEFAULT_PORT): int,
-        vol.Required(CONF_AWAY_TEMP, default=15.00): vol.Coerce(float),
-        vol.Required(CONF_COMFORT_TEMP, default=20.00): vol.Coerce(float),
-        vol.Required(CONF_ECO_TEMP, default=18.00): vol.Coerce(float),
-    }
-)
+_TEMPERATURE = vol.All(vol.Coerce(float), vol.Range(min=5, max=35))
 
-def hottoh_config_shema(options: dict = {}) -> dict:
-    """Return a schema for Hottoh configuration options."""
-    if not options:
-        options = {
-            CONF_HOST: HOTTOH_DEFAULT_HOST,
-            CONF_PORT: HOTTOH_DEFAULT_PORT,
-            CONF_AWAY_TEMP: 15.00,
-            CONF_COMFORT_TEMP: 20.00,
-            CONF_ECO_TEMP: 18.00
+
+def _schema(values: dict[str, Any]) -> vol.Schema:
+    # Previous versions could store None in the options.
+    defaults = {key: value for key, value in values.items() if value is not None}
+    return vol.Schema(
+        {
+            vol.Required(
+                CONF_HOST, default=defaults.get(CONF_HOST, HOTTOH_DEFAULT_HOST)
+            ): str,
+            vol.Required(
+                CONF_PORT, default=defaults.get(CONF_PORT, HOTTOH_DEFAULT_PORT)
+            ): vol.All(vol.Coerce(int), vol.Range(min=1, max=65535)),
+            vol.Required(
+                CONF_AWAY_TEMP, default=defaults.get(CONF_AWAY_TEMP, DEFAULT_AWAY_TEMP)
+            ): _TEMPERATURE,
+            vol.Required(
+                CONF_COMFORT_TEMP,
+                default=defaults.get(CONF_COMFORT_TEMP, DEFAULT_COMFORT_TEMP),
+            ): _TEMPERATURE,
+            vol.Required(
+                CONF_ECO_TEMP, default=defaults.get(CONF_ECO_TEMP, DEFAULT_ECO_TEMP)
+            ): _TEMPERATURE,
         }
-    
-    return {
-        vol.Required(CONF_HOST, default=options.get(CONF_HOST, HOTTOH_DEFAULT_HOST)): str,
-        vol.Required(CONF_PORT, default=options.get(CONF_PORT, HOTTOH_DEFAULT_PORT)): int,
-        vol.Optional(CONF_AWAY_TEMP, default=options.get(CONF_AWAY_TEMP)): vol.Coerce(float),
-        vol.Optional(CONF_COMFORT_TEMP, default=options.get(CONF_COMFORT_TEMP)): vol.Coerce(float),
-        vol.Optional(CONF_ECO_TEMP, default=options.get(CONF_ECO_TEMP)): vol.Coerce(float),
-    }
-
-async def validate_input(hass: HomeAssistant, data: dict[str, Any]) -> dict[str, Any]:
-    """Validate the user input allows us to connect.
-
-    Data has the keys from STEP_USER_DATA_SCHEMA with values provided by the user.
-    """
-    hottoh = Hottoh(
-        address=data[CONF_HOST],
-        port=data[CONF_PORT]
     )
 
-    info = await async_connect_or_timeout(hass, hottoh)
-    
-    # await async_disconnect_or_timeout(hass, hottoh)
 
-    return {
-        HOTTOH_SESSION: hottoh,
-        CONF_NAME: info[CONF_NAME],
-        CONF_HOST: data[CONF_HOST],
-        CONF_AWAY_TEMP: data[CONF_AWAY_TEMP],
-        CONF_COMFORT_TEMP: data[CONF_COMFORT_TEMP],
-        CONF_ECO_TEMP: data[CONF_ECO_TEMP]
-    }
+async def async_validate_connection(hass: HomeAssistant, host: str, port: int) -> str:
+    """Check that the stove answers, return its name.
+
+    The connection is always closed afterwards: the wifi module accepts a
+    single client, the entry setup opens its own one.
+    """
+    api = Hottoh(address=host, port=port)
+    try:
+        return await async_connect(hass, api)
+    finally:
+        await async_disconnect(hass, api)
 
 
-class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
-    """Handle a config flow for HottoH"""
+class HottohConfigFlow(ConfigFlow, domain=DOMAIN):
+    """Handle a config flow for HottoH."""
 
     VERSION = 1
 
-    async def async_step_user(self, user_input) -> FlowResult:
+    def __init__(self) -> None:
+        self._discovered_host: str | None = None
+
+    async def async_step_user(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
         """Handle the initial step."""
-        if user_input is None:
-            return self.async_show_form(
-                step_id="user", data_schema=STEP_USER_DATA_SCHEMA
-            )
-        errors = {}
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            self._async_abort_entries_match({CONF_HOST: user_input[CONF_HOST]})
+            try:
+                name = await async_validate_connection(
+                    self.hass, user_input[CONF_HOST], user_input[CONF_PORT]
+                )
+            except CannotConnect:
+                errors["base"] = "cannot_connect"
+            except Exception:
+                _LOGGER.exception("Unexpected exception")
+                errors["base"] = "unknown"
+            else:
+                return self.async_create_entry(title=name, data=user_input)
 
-        try:
-            info = await validate_input(self.hass, user_input)
-        except CannotConnect:
-            errors["base"] = "cannot_connect"
-        except InvalidAuth:
-            errors["base"] = "invalid_auth"
-        except Exception:  # pylint: disable=broad-except
-            _LOGGER.exception("Unexpected exception")
-            errors["base"] = "unknown"
-        else:
-            return self.async_create_entry(title=info[CONF_NAME], data=user_input)
-
+        defaults = dict(user_input or {})
+        if self._discovered_host and CONF_HOST not in defaults:
+            defaults[CONF_HOST] = self._discovered_host
         return self.async_show_form(
-            step_id="user", data_schema=STEP_USER_DATA_SCHEMA, errors=errors
+            step_id="user", data_schema=_schema(defaults), errors=errors
         )
+
+    async def async_step_dhcp(
+        self, discovery_info: DhcpServiceInfo
+    ) -> ConfigFlowResult:
+        """Handle a wifi module found on the network."""
+        await self.async_set_unique_id(format_mac(discovery_info.macaddress))
+        self._abort_if_unique_id_configured(updates={CONF_HOST: discovery_info.ip})
+        self._async_abort_entries_match({CONF_HOST: discovery_info.ip})
+        self._discovered_host = discovery_info.ip
+        self.context["title_placeholders"] = {"host": discovery_info.ip}
+        return await self.async_step_user()
 
     @staticmethod
     @callback
-    def async_get_options_flow(config_entry):
-        return HottohOptionsFlowHandler(config_entry)
+    def async_get_options_flow(config_entry: HottohConfigEntry) -> OptionsFlow:
+        """Get the options flow."""
+        return HottohOptionsFlow()
 
-class HottohOptionsFlowHandler(config_entries.OptionsFlow):
-    """Hottoh config flow options handler."""
 
-    def __init__(self, config_entry):
-        """Initialize Hottoh options flow."""
-        self.config_entry = config_entry
+class HottohOptionsFlow(OptionsFlow):
+    """Change the connection or the preset temperatures."""
 
-    async def async_step_init(self, user_input=None):
+    async def async_step_init(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
         """Manage the options."""
-        return await self.async_step_user()
-
-    async def async_step_user(self, user_input=None):
-        """Handle a flow initialized by the user."""
         if user_input is not None:
-            return self.async_create_entry(title="", data=user_input)
+            # The entry is reloaded by its update listener.
+            return self.async_create_entry(data=user_input)
 
-        schema = hottoh_config_shema(self.config_entry.options)
-
-        return self.async_show_form(step_id="user", data_schema=vol.Schema(schema))
-
-class InvalidAuth(HomeAssistantError):
-    """Error to indicate there is invalid auth."""
+        defaults = entry_config(self.config_entry)
+        return self.async_show_form(step_id="init", data_schema=_schema(defaults))

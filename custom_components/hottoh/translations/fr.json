@@ -1,48 +1,109 @@
 {
-    "config": {
-        "abort": {
-            "already_configured": "L'appareil est déjà configuré"
-        },
-        "error": {
-            "cannot_connect": "Connection impossible",
-            "invalid_auth": "Invalid authentication",
-            "unknown": "Unexpected error"
-        },
-        "step": {
-            "user": {
-                "data": {
-                    "host": "Host",
-                    "password": "Password",
-                    "username": "Username",
-                    "away_temp": "Away Temp",
-                    "comfort_temp": "Comfort Temp",
-                    "eco_temp": "Eco Temp"
-                }
-            }
-        }
+  "config": {
+    "flow_title": "HottoH ({host})",
+    "abort": {
+      "already_configured": "Ce poêle est déjà configuré"
     },
-    "options": {
-        "abort": {
-            "already_configured": "Device is already configured"
+    "error": {
+      "cannot_connect": "Connexion au poêle impossible. Le module wifi n'accepte qu'une seule connexion : fermez l'application mobile ou tout autre client, puis réessayez.",
+      "unknown": "Erreur inattendue"
+    },
+    "step": {
+      "user": {
+        "title": "HottoH",
+        "description": "Connexion au module wifi du poêle et températures des préréglages.",
+        "data": {
+          "host": "Hôte",
+          "port": "Port",
+          "away_temp": "Température absence",
+          "comfort_temp": "Température confort",
+          "eco_temp": "Température éco"
         },
-        "error": {
-            "cannot_connect": "Failed to connect",
-            "invalid_auth": "Invalid authentication",
-            "unknown": "Unexpected error"
-        },
-        "step": {
-            "user": {
-                "data": {
-                    "host": "Host",
-                    "password": "Password",
-                    "username": "Username",
-                    "away_temp": "Away Temp",
-                    "comfort_temp": "Comfort Temp",
-                    "eco_temp": "Eco Temp"
-                },
-                "description": "Configuration of Hottoh device",
-                "title": "Hottoh"
-            }
+        "data_description": {
+          "host": "Adresse IP du module wifi du poêle.",
+          "port": "Port TCP du module wifi (5001 par défaut)."
         }
+      }
     }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "HottoH",
+        "description": "L'intégration est rechargée après l'enregistrement.",
+        "data": {
+          "host": "Hôte",
+          "port": "Port",
+          "away_temp": "Température absence",
+          "comfort_temp": "Température confort",
+          "eco_temp": "Température éco"
+        },
+        "data_description": {
+          "host": "Adresse IP du module wifi du poêle.",
+          "port": "Port TCP du module wifi (5001 par défaut)."
+        }
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "action": {
+        "name": "Action"
+      },
+      "smoke_temperature": {
+        "name": "Température des fumées"
+      },
+      "speed_fan_smoke": {
+        "name": "Vitesse de l'extracteur de fumées"
+      },
+      "temperature_room_1": {
+        "name": "Température ambiante 1"
+      },
+      "temperature_room_2": {
+        "name": "Température ambiante 2"
+      },
+      "temperature_room_3": {
+        "name": "Température ambiante 3"
+      },
+      "water_temperature": {
+        "name": "Température de l'eau"
+      },
+      "speed_fan": {
+        "name": "Vitesse ventilateur {index}"
+      },
+      "air_ex": {
+        "name": "Échangeur d'air {index}"
+      },
+      "power_level": {
+        "name": "Niveau de puissance"
+      },
+      "wifi": {
+        "name": "Signal wifi"
+      }
+    },
+    "number": {
+      "power_level": {
+        "name": "Consigne de puissance"
+      },
+      "fan_speed": {
+        "name": "Consigne ventilateur {index}"
+      }
+    },
+    "switch": {
+      "power": {
+        "name": "Marche"
+      },
+      "eco_mode": {
+        "name": "Mode éco"
+      },
+      "chrono_mode": {
+        "name": "Mode chrono"
+      }
+    },
+    "binary_sensor": {
+      "water_pump": {
+        "name": "Pompe à eau"
+      }
+    }
+  }
 }
