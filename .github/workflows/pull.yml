@@ -8,7 +8,7 @@ jobs:
     runs-on: "ubuntu-latest"
     name: Validate
     steps:
-        - uses: "actions/checkout@v4"
+        - uses: "actions/checkout@v5"
 
         - name: HACS validation
           uses: "hacs/action@main"
@@ -23,7 +23,7 @@ jobs:
     runs-on: "ubuntu-latest"
     name: Lint
     steps:
-        - uses: "actions/checkout@v4"
+        - uses: "actions/checkout@v5"
         - uses: "astral-sh/ruff-action@v3"
           with:
             version: "0.11.13"
@@ -33,9 +33,9 @@ jobs:
     runs-on: "ubuntu-latest"
     name: Run tests
     steps:
-        - uses: "actions/checkout@v4"
-        - uses: "actions/setup-python@v5"
+        - uses: "actions/checkout@v5"
+        - uses: "actions/setup-python@v6"
           with:
-            python-version: "3.13"
+            python-version: "3.14"
         - run: python3 -m pip install -r requirements_test.txt
         - run: pytest -q
