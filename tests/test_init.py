@@ -5,6 +5,8 @@ from __future__ import annotations
 import asyncio
 from unittest.mock import patch
 
+import pytest
+
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.hottoh.const import DOMAIN
@@ -237,3 +239,30 @@ async def test_action_sensor_is_an_enum(
     assert state.attributes["device_class"] == "enum"
     assert "heating" in state.attributes["options"]
     assert state.state in state.attributes["options"]
+
+
+@pytest.mark.parametrize(
+    ("code", "expected", "raw_state"),
+    [
+        (53, "error_flame_stop", "error_flame_stop"),
+        (54, "error_ignition_failed", "error_ignition_failed"),
+        (99, "unknown", "99"),
+    ],
+)
+async def test_action_sensor_raw_codes(
+    hass: HomeAssistant,
+    config_entry: MockConfigEntry,
+    stove: FakeStove,
+    caplog: pytest.LogCaptureFixture,
+    code: int,
+    expected: str,
+    raw_state: str,
+) -> None:
+    """Edilkamin alarm codes are mapped, other codes stay visible (#36)."""
+    stove.state = code
+    await _setup(hass, config_entry)
+    state = hass.states.get(_entity_id(hass, "sensor", "Stove CMG_action"))
+    assert state.state == expected
+    assert state.attributes["raw_state"] == raw_state
+    assert ("Unknown stove state 99" in caplog.text) == (code == 99)
+    assert await hass.config_entries.async_unload(config_entry.entry_id)

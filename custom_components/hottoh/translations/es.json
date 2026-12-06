@@ -66,6 +66,7 @@
           "error_ignition_failed": "Fallo de encendido",
           "error_cover_open": "Puerta abierta",
           "error_no_pellet": "Falta pellets",
+          "error_flame_stop": "Parada de llama",
           "not_connected": "No conectada"
         }
       },

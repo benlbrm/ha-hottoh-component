@@ -22,6 +22,7 @@ class FakeStove:
         self.set_temp = 200  # tenths of degree
         self.room_temp = 215
         self.eco = "0"
+        self.state = 8  # power
         # Delay before a write is applied, writes ignored (stove refusing).
         self.apply_delay = 0.0
         self.ignore_writes = False
@@ -75,7 +76,7 @@ class FakeStove:
         fields[0] = "#00000C---0000DATR0"
         fields[1] = "9"  # manufacturer CMG
         fields[4] = str(STOVE_TYPE)
-        fields[5] = "8"  # power
+        fields[5] = str(self.state)
         fields[6] = "1"  # on
         fields[7] = self.eco
         fields[9] = str(self.room_temp)

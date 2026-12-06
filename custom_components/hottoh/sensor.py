@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass
+import logging
 from typing import Any
 
 from hottohpy import Hottoh
@@ -29,6 +30,8 @@ from .entity import HottohEntity
 
 PARALLEL_UPDATES = 0
 
+_LOGGER = logging.getLogger(__name__)
+
 
 @dataclass(frozen=True, kw_only=True)
 class HottohSensorDescription(SensorEntityDescription):
@@ -41,6 +44,7 @@ class HottohSensorDescription(SensorEntityDescription):
 
     enabled_fn: Callable[[Hottoh], bool] = lambda api: True
     value_fn: Callable[[Hottoh], Any] | None = None
+    attributes_fn: Callable[[Hottoh], dict[str, Any]] | None = None
     with_setpoints: bool = True
 
 
@@ -85,14 +89,31 @@ ACTION_OPTIONS = [
     "error_ignition_failed",
     "error_cover_open",
     "error_no_pellet",
+    "error_flame_stop",
     "not_connected",
 ]
+
+_unknown_actions: set[str] = set()
 
 
 def _action(api: Hottoh) -> str | None:
     """Stove action, None for a state this version does not know."""
     action = api.get_action()
-    return action if action in ACTION_OPTIONS else None
+    if action in ACTION_OPTIONS:
+        return action
+    if action not in _unknown_actions:
+        _unknown_actions.add(action)
+        _LOGGER.warning(
+            "Unknown stove state %s, please report it at "
+            "https://github.com/benlbrm/ha-hottoh-component/issues",
+            action,
+        )
+    return None
+
+
+def _action_attributes(api: Hottoh) -> dict[str, Any]:
+    """The value given by hottohpy: the raw code for an unmapped state."""
+    return {"raw_state": api.get_action()}
 
 
 def _wifi(api: Hottoh) -> float | None:
@@ -110,6 +131,7 @@ SENSORS: list[HottohSensorDescription] = [
         device_class=SensorDeviceClass.ENUM,
         options=ACTION_OPTIONS,
         value_fn=_action,
+        attributes_fn=_action_attributes,
         with_setpoints=False,
     ),
     _temperature("smoke_temperature", "mdi:smoke"),
@@ -213,6 +235,8 @@ class HottohSensor(HottohEntity, SensorEntity):
 
     @property
     def extra_state_attributes(self) -> dict[str, Any] | None:
+        if self.entity_description.attributes_fn is not None:
+            return self.entity_description.attributes_fn(self.api)
         if not self.entity_description.with_setpoints:
             return None
         attributes = {
