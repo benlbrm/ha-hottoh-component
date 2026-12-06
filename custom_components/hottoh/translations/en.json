@@ -48,7 +48,26 @@
   "entity": {
     "sensor": {
       "action": {
-        "name": "Action"
+        "name": "Action",
+        "state": {
+          "off": "Off",
+          "check": "Checking",
+          "clean_all": "Cleaning",
+          "loading": "Loading pellets",
+          "waiting": "Waiting",
+          "ignition": "Ignition",
+          "stabilization": "Stabilization",
+          "heating": "Heating",
+          "stopping": "Stopping",
+          "idle": "Standby",
+          "low_pellet": "Low pellet",
+          "end_pellet": "Out of pellet",
+          "anti_freeze": "Anti-freeze",
+          "error_ignition_failed": "Ignition failed",
+          "error_cover_open": "Cover open",
+          "error_no_pellet": "No pellet",
+          "not_connected": "Not connected"
+        }
       },
       "smoke_temperature": {
         "name": "Smoke temperature"
