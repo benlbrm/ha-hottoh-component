@@ -66,6 +66,7 @@
           "error_ignition_failed": "Ignition failed",
           "error_cover_open": "Cover open",
           "error_no_pellet": "No pellet",
+          "error_flame_stop": "Flame stop",
           "not_connected": "Not connected"
         }
       },
