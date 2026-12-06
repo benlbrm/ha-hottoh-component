@@ -48,7 +48,26 @@
   "entity": {
     "sensor": {
       "action": {
-        "name": "Action"
+        "name": "Action",
+        "state": {
+          "off": "Éteint",
+          "check": "Vérification",
+          "clean_all": "Nettoyage",
+          "loading": "Chargement des pellets",
+          "waiting": "Attente",
+          "ignition": "Allumage",
+          "stabilization": "Stabilisation",
+          "heating": "Chauffe",
+          "stopping": "Arrêt en cours",
+          "idle": "Veille",
+          "low_pellet": "Pellets bas",
+          "end_pellet": "Plus de pellets",
+          "anti_freeze": "Antigel",
+          "error_ignition_failed": "Échec d'allumage",
+          "error_cover_open": "Trappe ouverte",
+          "error_no_pellet": "Pas de pellets",
+          "not_connected": "Non connecté"
+        }
       },
       "smoke_temperature": {
         "name": "Température des fumées"

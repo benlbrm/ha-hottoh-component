@@ -67,6 +67,34 @@ def _percent(key: str, translation_key: str, icon: str, **kwargs: Any):
     )
 
 
+# Values returned by hottohpy get_action().
+ACTION_OPTIONS = [
+    "off",
+    "check",
+    "clean_all",
+    "loading",
+    "waiting",
+    "ignition",
+    "stabilization",
+    "heating",
+    "stopping",
+    "idle",
+    "low_pellet",
+    "end_pellet",
+    "anti_freeze",
+    "error_ignition_failed",
+    "error_cover_open",
+    "error_no_pellet",
+    "not_connected",
+]
+
+
+def _action(api: Hottoh) -> str | None:
+    """Stove action, None for a state this version does not know."""
+    action = api.get_action()
+    return action if action in ACTION_OPTIONS else None
+
+
 def _wifi(api: Hottoh) -> float | None:
     try:
         return float(api.get_wifi())
@@ -79,6 +107,9 @@ SENSORS: list[HottohSensorDescription] = [
         key="action",
         translation_key="action",
         icon="mdi:information-outline",
+        device_class=SensorDeviceClass.ENUM,
+        options=ACTION_OPTIONS,
+        value_fn=_action,
         with_setpoints=False,
     ),
     _temperature("smoke_temperature", "mdi:smoke"),

@@ -1,0 +1,128 @@
+{
+  "config": {
+    "flow_title": "HottoH ({host})",
+    "abort": {
+      "already_configured": "Esta estufa ya está configurada"
+    },
+    "error": {
+      "cannot_connect": "No se puede conectar con la estufa. El módulo wifi solo admite una conexión: cierra la aplicación móvil u otro cliente e inténtalo de nuevo.",
+      "unknown": "Error inesperado"
+    },
+    "step": {
+      "user": {
+        "title": "HottoH",
+        "description": "Conexión con el módulo wifi de la estufa y temperaturas de los preajustes.",
+        "data": {
+          "host": "Host",
+          "port": "Puerto",
+          "away_temp": "Temperatura fuera de casa",
+          "comfort_temp": "Temperatura confort",
+          "eco_temp": "Temperatura eco"
+        },
+        "data_description": {
+          "host": "Dirección IP del módulo wifi de la estufa.",
+          "port": "Puerto TCP del módulo wifi (5001 por defecto)."
+        }
+      }
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "HottoH",
+        "description": "La integración se recarga al guardar.",
+        "data": {
+          "host": "Host",
+          "port": "Puerto",
+          "away_temp": "Temperatura fuera de casa",
+          "comfort_temp": "Temperatura confort",
+          "eco_temp": "Temperatura eco"
+        },
+        "data_description": {
+          "host": "Dirección IP del módulo wifi de la estufa.",
+          "port": "Puerto TCP del módulo wifi (5001 por defecto)."
+        }
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "action": {
+        "name": "Acción",
+        "state": {
+          "off": "Apagada",
+          "check": "Comprobando",
+          "clean_all": "Limpiando",
+          "loading": "Cargando pellets",
+          "waiting": "Esperando",
+          "ignition": "Encendido",
+          "stabilization": "Estabilización",
+          "heating": "Calentando",
+          "stopping": "Apagando",
+          "idle": "En espera",
+          "low_pellet": "Pellet bajo",
+          "end_pellet": "Sin pellets",
+          "anti_freeze": "Antihielo",
+          "error_ignition_failed": "Fallo de encendido",
+          "error_cover_open": "Puerta abierta",
+          "error_no_pellet": "Falta pellets",
+          "not_connected": "No conectada"
+        }
+      },
+      "smoke_temperature": {
+        "name": "Temperatura de humos"
+      },
+      "speed_fan_smoke": {
+        "name": "Velocidad ventilador de humos"
+      },
+      "temperature_room_1": {
+        "name": "Temperatura ambiente 1"
+      },
+      "temperature_room_2": {
+        "name": "Temperatura ambiente 2"
+      },
+      "temperature_room_3": {
+        "name": "Temperatura ambiente 3"
+      },
+      "water_temperature": {
+        "name": "Temperatura del agua"
+      },
+      "speed_fan": {
+        "name": "Velocidad del ventilador {index}"
+      },
+      "air_ex": {
+        "name": "Salida de aire {index}"
+      },
+      "power_level": {
+        "name": "Nivel de potencia"
+      },
+      "wifi": {
+        "name": "Señal wifi"
+      }
+    },
+    "number": {
+      "power_level": {
+        "name": "Ajuste de potencia"
+      },
+      "fan_speed": {
+        "name": "Ajuste del ventilador {index}"
+      }
+    },
+    "switch": {
+      "power": {
+        "name": "Encender"
+      },
+      "eco_mode": {
+        "name": "Modo eco"
+      },
+      "chrono_mode": {
+        "name": "Modo programado"
+      }
+    },
+    "binary_sensor": {
+      "water_pump": {
+        "name": "Bomba de agua"
+      }
+    }
+  }
+}

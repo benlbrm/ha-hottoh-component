@@ -226,3 +226,14 @@ async def test_optimistic_value_expires(
             lambda: hass.states.get(entity_id).attributes["temperature"] == 20.0
         )
     assert await hass.config_entries.async_unload(config_entry.entry_id)
+
+
+async def test_action_sensor_is_an_enum(
+    hass: HomeAssistant, config_entry: MockConfigEntry, stove: FakeStove
+) -> None:
+    """The action sensor lists its states so they can be translated."""
+    await _setup(hass, config_entry)
+    state = hass.states.get(_entity_id(hass, "sensor", "Stove CMG_action"))
+    assert state.attributes["device_class"] == "enum"
+    assert "heating" in state.attributes["options"]
+    assert state.state in state.attributes["options"]
