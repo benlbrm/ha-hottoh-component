@@ -9,6 +9,7 @@ from homeassistant.components.climate import (
     PRESET_COMFORT,
     PRESET_ECO,
     PRESET_NONE,
+    FAN_AUTO,
     ClimateEntity,
     ClimateEntityFeature,
     HVACAction,
@@ -139,14 +140,20 @@ class HottohClimate(HottohEntity, ClimateEntity, RestoreEntity):
             "mdi:fireplace" if self.hvac_mode == HVACMode.HEAT else "mdi:fireplace-off"
         )
 
+    def _fan_max(self) -> int:
+        return int(self.api.get_set_max_speed_fan_1() or DEFAULT_FAN_MAX)
+
     @property
     def fan_modes(self) -> list[str]:
-        maximum = self.api.get_set_max_speed_fan_1() or DEFAULT_FAN_MAX
-        return [str(level) for level in range(maximum + 1)]
+        # The stove (and its mobile app) uses the level above the maximum as
+        # AUTO: the stove manages the fan speed by itself.
+        return [str(level) for level in range(self._fan_max() + 1)] + [FAN_AUTO]
 
     @property
     def fan_mode(self) -> str:
-        return self._optimistic("fan_mode", str(self.api.get_set_speed_fan_1()))
+        level = int(self.api.get_set_speed_fan_1())
+        actual = FAN_AUTO if level == self._fan_max() + 1 else str(level)
+        return self._optimistic("fan_mode", actual)
 
     async def async_set_temperature(self, **kwargs: Any) -> None:
         if (temperature := kwargs.get(ATTR_TEMPERATURE)) is not None:
@@ -179,5 +186,6 @@ class HottohClimate(HottohEntity, ClimateEntity, RestoreEntity):
         self._set_pending("hvac_mode", hvac_mode)
 
     async def async_set_fan_mode(self, fan_mode: str) -> None:
-        self.api.set_speed_fan_1(int(fan_mode))
+        level = self._fan_max() + 1 if fan_mode == FAN_AUTO else int(fan_mode)
+        self.api.set_speed_fan_1(level)
         self._set_pending("fan_mode", fan_mode)
