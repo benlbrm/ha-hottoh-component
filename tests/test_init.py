@@ -48,7 +48,7 @@ async def test_entities(
     assert climate.attributes["current_temperature"] == 21.5
     assert climate.attributes["temperature"] == 20.0
     assert climate.attributes["hvac_action"] == "heating"
-    assert climate.attributes["fan_modes"] == ["0", "1", "2", "3", "4", "5"]
+    assert climate.attributes["fan_modes"] == ["0", "1", "2", "3", "4", "5", "auto"]
     assert climate.attributes["fan_mode"] == "3"
     assert (climate.attributes["min_temp"], climate.attributes["max_temp"]) == (15, 30)
 
@@ -265,4 +265,35 @@ async def test_action_sensor_raw_codes(
     assert state.state == expected
     assert state.attributes["raw_state"] == raw_state
     assert ("Unknown stove state 99" in caplog.text) == (code == 99)
+    assert await hass.config_entries.async_unload(config_entry.entry_id)
+
+
+async def test_fan_auto_mode(
+    hass: HomeAssistant, config_entry: MockConfigEntry, stove: FakeStove
+) -> None:
+    """The level above the maximum is AUTO, as in the mobile app."""
+    await _setup(hass, config_entry)
+    entity_id = _entity_id(hass, "climate", "hottohStove CMG")
+
+    await hass.services.async_call(
+        "climate",
+        "set_fan_mode",
+        {"entity_id": entity_id, "fan_mode": "auto"},
+        blocking=True,
+    )
+    # The maximum of the fake stove is 5: AUTO is 6.
+    assert await _wait(lambda: ["5", "6"] in stove.writes, timeout=3)
+    assert await _wait(lambda: stove.fan1 == 6)
+    assert await _wait(
+        lambda: hass.states.get(entity_id).attributes["fan_mode"] == "auto"
+    )
+
+    await hass.services.async_call(
+        "climate",
+        "set_fan_mode",
+        {"entity_id": entity_id, "fan_mode": "2"},
+        blocking=True,
+    )
+    assert await _wait(lambda: ["5", "2"] in stove.writes, timeout=3)
+    assert await _wait(lambda: hass.states.get(entity_id).attributes["fan_mode"] == "2")
     assert await hass.config_entries.async_unload(config_entry.entry_id)

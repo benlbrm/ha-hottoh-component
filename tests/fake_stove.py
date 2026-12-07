@@ -23,6 +23,7 @@ class FakeStove:
         self.room_temp = 215
         self.eco = "0"
         self.state = 8  # power
+        self.fan1 = 3
         # Delay before a write is applied, writes ignored (stove refusing).
         self.apply_delay = 0.0
         self.ignore_writes = False
@@ -84,7 +85,7 @@ class FakeStove:
         fields[21] = "1234"  # smoke 123.4 °C
         fields[22] = "3"
         fields[26] = "1500"
-        fields[28] = "3"
+        fields[28] = str(self.fan1)
         fields[29] = "5"
         fields[31] = "2"
         return fields
@@ -98,6 +99,8 @@ class FakeStove:
                 self.set_temp = int(value)
             elif register == "1":
                 self.eco = value
+            elif register == "5":
+                self.fan1 = int(value)
 
     def _answer(self, request: str) -> bytes:
         self._apply_due_writes()
