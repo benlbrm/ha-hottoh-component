@@ -297,3 +297,40 @@ async def test_fan_auto_mode(
     assert await _wait(lambda: ["5", "2"] in stove.writes, timeout=3)
     assert await _wait(lambda: hass.states.get(entity_id).attributes["fan_mode"] == "2")
     assert await hass.config_entries.async_unload(config_entry.entry_id)
+
+
+async def test_diagnostics(
+    hass: HomeAssistant, config_entry: MockConfigEntry, stove: FakeStove
+) -> None:
+    """Diagnostics expose the raw frames, without the host (#40)."""
+    from custom_components.hottoh.diagnostics import (
+        async_get_config_entry_diagnostics,
+    )
+
+    await _setup(hass, config_entry)
+    diag = await async_get_config_entry_diagnostics(hass, config_entry)
+    assert diag["entry"]["data"]["host"] == "**REDACTED**"
+    assert diag["stove_name"] == "Stove CMG"
+    assert diag["data_0"]["1"] == "9"
+    assert diag["data_0"]["8"] == "0"  # chrono flag
+    assert diag["info"]["1"] == "1.2.3"
+    assert await hass.config_entries.async_unload(config_entry.entry_id)
+
+
+async def test_remove_stale_device(
+    hass: HomeAssistant, config_entry: MockConfigEntry, stove: FakeStove
+) -> None:
+    """A device left by an older stove name can be removed, not the current one (#40)."""
+    from custom_components.hottoh import async_remove_config_entry_device
+    from homeassistant.helpers import device_registry as dr
+
+    await _setup(hass, config_entry)
+    registry = dr.async_get(hass)
+    (current,) = dr.async_entries_for_config_entry(registry, config_entry.entry_id)
+    assert (DOMAIN, "Stove CMG") in current.identifiers
+    stale = registry.async_get_or_create(
+        config_entry_id=config_entry.entry_id, identifiers={(DOMAIN, "Stove 0")}
+    )
+    assert not await async_remove_config_entry_device(hass, config_entry, current)
+    assert await async_remove_config_entry_device(hass, config_entry, stale)
+    assert await hass.config_entries.async_unload(config_entry.entry_id)

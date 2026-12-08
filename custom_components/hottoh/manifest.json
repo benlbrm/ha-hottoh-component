@@ -12,6 +12,6 @@
   "iot_class": "local_push",
   "issue_tracker": "https://github.com/benlbrm/ha-hottoh-component/issues",
   "loggers": ["hottohpy"],
-  "requirements": ["hottohpy==2026.12.3"],
-  "version": "2026.12.5"
+  "requirements": ["hottohpy==2026.12.4"],
+  "version": "2026.12.6"
 }

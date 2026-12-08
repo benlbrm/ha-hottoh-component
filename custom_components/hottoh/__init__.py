@@ -9,7 +9,7 @@ from homeassistant.config_entries import ConfigEntryState
 from homeassistant.const import CONF_HOST, CONF_PORT, EVENT_HOMEASSISTANT_STOP
 from homeassistant.core import Event, HomeAssistant, ServiceCall
 from homeassistant.exceptions import ConfigEntryNotReady
-from homeassistant.helpers import config_validation as cv
+from homeassistant.helpers import config_validation as cv, device_registry as dr
 from homeassistant.helpers.typing import ConfigType
 
 from .const import DOMAIN, PLATFORMS
@@ -108,6 +108,13 @@ async def async_unload_entry(hass: HomeAssistant, entry: HottohConfigEntry) -> b
     if unload_ok:
         await async_disconnect(hass, entry.runtime_data.api)
     return unload_ok
+
+
+async def async_remove_config_entry_device(
+    hass: HomeAssistant, entry: HottohConfigEntry, device: dr.DeviceEntry
+) -> bool:
+    """Allow removing a stale device, e.g. one named after an older stove name."""
+    return (DOMAIN, entry.runtime_data.stove_name) not in device.identifiers
 
 
 async def _async_update_options(hass: HomeAssistant, entry: HottohConfigEntry) -> None:
