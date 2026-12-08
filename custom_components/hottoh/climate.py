@@ -32,6 +32,10 @@ from .entity import HottohEntity
 
 PARALLEL_UPDATES = 0
 
+# Home Assistant 2026.12 renamed the temperatures of climate entities to
+# native_*, the old names are deprecated (removed in 2027.11).
+_HAS_NATIVE_API = hasattr(ClimateEntity, "native_temperature_unit")
+
 
 # hottohpy get_action() -> HVACAction
 _ACTIONS = {
@@ -80,7 +84,7 @@ class HottohClimate(HottohEntity, ClimateEntity, RestoreEntity):
     _attr_min_temp = 15
     _attr_max_temp = 30
     _attr_target_temperature_step = PRECISION_HALVES
-    _attr_temperature_unit = UnitOfTemperature.CELSIUS
+    _attr_native_temperature_unit = UnitOfTemperature.CELSIUS
     _attr_preset_mode = PRESET_NONE
 
     def __init__(
@@ -112,14 +116,20 @@ class HottohClimate(HottohEntity, ClimateEntity, RestoreEntity):
                 self._attr_preset_mode = preset
 
     @property
-    def current_temperature(self) -> float:
+    def native_current_temperature(self) -> float:
         return self.api.get_temperature_room_1()
 
     @property
-    def target_temperature(self) -> float:
+    def native_target_temperature(self) -> float:
         return self._optimistic(
             "target_temperature", self.api.get_set_temperature_room_1()
         )
+
+    if not _HAS_NATIVE_API:
+        # Home Assistant < 2026.12 only knows the names without native_.
+        _attr_temperature_unit = UnitOfTemperature.CELSIUS
+        current_temperature = native_current_temperature
+        target_temperature = native_target_temperature
 
     @property
     def hvac_mode(self) -> HVACMode:
