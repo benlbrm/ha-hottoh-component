@@ -60,11 +60,11 @@ async def test_entities(
     )
     # 2 fans: sensors and settings for both (#10).
     _entity_id(hass, "sensor", "Stove CMG_speed_fan_2")
-    fan2 = hass.states.get(_entity_id(hass, "number", "Stove CMG_set_speed_fan_2"))
-    assert float(fan2.state) == 2
-    assert fan2.attributes["max"] == 6
+    fan2 = hass.states.get(_entity_id(hass, "select", "Stove CMG_set_speed_fan_2"))
+    assert fan2.state == "2"
+    assert fan2.attributes["options"] == ["0", "1", "2", "3", "4", "5", "6"]
     assert not er.async_get(hass).async_get_entity_id(
-        "number", DOMAIN, "Stove CMG_set_speed_fan_3"
+        "select", DOMAIN, "Stove CMG_set_speed_fan_3"
     )
     power = hass.states.get(_entity_id(hass, "number", "Stove CMG_set_power_level"))
     assert power.attributes["min"] == 1
@@ -333,4 +333,33 @@ async def test_remove_stale_device(
     )
     assert not await async_remove_config_entry_device(hass, config_entry, current)
     assert await async_remove_config_entry_device(hass, config_entry, stale)
+    assert await hass.config_entries.async_unload(config_entry.entry_id)
+
+
+async def test_fan_select_auto(
+    hass: HomeAssistant, config_entry: MockConfigEntry, stove: FakeStove
+) -> None:
+    """The fan setting select offers "auto" (max + 1) besides the levels."""
+    await _setup(hass, config_entry)
+    entity_id = _entity_id(hass, "select", "Stove CMG_set_speed_fan_1")
+    assert hass.states.get(entity_id).attributes["options"][-1] == "auto"
+
+    await hass.services.async_call(
+        "select",
+        "select_option",
+        {"entity_id": entity_id, "option": "auto"},
+        blocking=True,
+    )
+    assert await _wait(lambda: ["5", "6"] in stove.writes, timeout=3)
+    assert await _wait(lambda: stove.fan1 == 6)
+    assert await _wait(lambda: hass.states.get(entity_id).state == "auto")
+
+    await hass.services.async_call(
+        "select",
+        "select_option",
+        {"entity_id": entity_id, "option": "4"},
+        blocking=True,
+    )
+    assert await _wait(lambda: ["5", "4"] in stove.writes, timeout=3)
+    assert await _wait(lambda: hass.states.get(entity_id).state == "4")
     assert await hass.config_entries.async_unload(config_entry.entry_id)

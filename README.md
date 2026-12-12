@@ -14,7 +14,8 @@
 Platform | Description
 -- | --
 `climate` | Thermostat: on / off, target temperature, presets (away, eco, comfort), fan 1 speed.
-`number` | Power level setting, fan 1 / 2 / 3 speed settings (as many as the stove has).
+`number` | Power level setting.
+`select` | Fan 1 / 2 / 3 speed settings: 0 .. max, plus auto for fan 1 (as many fans as the stove has).
 `switch` | Stove on / off, eco mode, chrono mode.
 `sensor` | Action, smoke temperature, smoke fan speed, power level.
 `sensor` | Room temperature 1 / 2 / 3 and water temperature, if available on the stove.
@@ -35,7 +36,7 @@ The `hottoh.*` services (`set_temperature`, `set_power_level`,
 `set_speed_fan_1/2/3`, `turn_on`, `turn_off`, `eco_mode_turn_on/off`,
 `chrono_mode_turn_on/off`) are kept for existing automations and act on every
 configured stove. For new automations, prefer the standard `climate`,
-`number` and `switch` actions on the entities.
+`number`, `select` and `switch` actions on the entities.
 
 {% if not installed %}
 ## Installation

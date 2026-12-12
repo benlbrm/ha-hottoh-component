@@ -1,4 +1,4 @@
-"""Number entities of a HottoH stove: power level and fan speeds."""
+"""Number entities of a HottoH stove: power level (fan speeds are selects)."""
 
 from __future__ import annotations
 
@@ -15,7 +15,6 @@ from homeassistant.components.number import (
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
-from .const import DEFAULT_FAN_MAX
 from .coordinator import HottohConfigEntry, HottohCoordinator
 from .entity import HottohEntity
 
@@ -49,23 +48,6 @@ POWER_LEVEL = HottohNumberDescription(
 )
 
 
-def _fan(index: int) -> HottohNumberDescription:
-    return HottohNumberDescription(
-        key=f"set_speed_fan_{index}",
-        translation_key="fan_speed",
-        translation_placeholders={"index": str(index)},
-        icon="mdi:fan",
-        native_step=1,
-        mode=NumberMode.SLIDER,
-        value_fn=lambda api: getattr(api, f"get_set_speed_fan_{index}")(),
-        min_fn=lambda api: 0,
-        max_fn=lambda api: _or(
-            getattr(api, f"get_set_max_speed_fan_{index}")(), DEFAULT_FAN_MAX
-        ),
-        set_fn=lambda api, value: getattr(api, f"set_speed_fan_{index}")(value),
-    )
-
-
 async def async_setup_entry(
     hass: HomeAssistant,
     entry: HottohConfigEntry,
@@ -73,13 +55,7 @@ async def async_setup_entry(
 ) -> None:
     """Add the number entities."""
     coordinator = entry.runtime_data
-    descriptions = [POWER_LEVEL]
-    descriptions += [
-        _fan(index) for index in range(1, coordinator.api.getFanNumber() + 1)
-    ]
-    async_add_entities(
-        HottohNumber(coordinator, description) for description in descriptions
-    )
+    async_add_entities([HottohNumber(coordinator, POWER_LEVEL)])
 
 
 class HottohNumber(HottohEntity, NumberEntity):
