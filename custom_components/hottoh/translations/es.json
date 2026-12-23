@@ -104,9 +104,6 @@
     "number": {
       "power_level": {
         "name": "Ajuste de potencia"
-      },
-      "fan_speed": {
-        "name": "Ajuste del ventilador {index}"
       }
     },
     "switch": {
@@ -123,6 +120,14 @@
     "binary_sensor": {
       "water_pump": {
         "name": "Bomba de agua"
+      }
+    },
+    "select": {
+      "fan_speed": {
+        "name": "Ajuste del ventilador {index}",
+        "state": {
+          "auto": "Auto"
+        }
       }
     }
   }

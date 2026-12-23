@@ -14,7 +14,8 @@
 Platform | Description
 -- | --
 `climate` | Thermostat: on / off, target temperature, presets (away, eco, comfort), fan 1 speed.
-`number` | Power level setting, fan 1 / 2 / 3 speed settings (as many as the stove has).
+`number` | Power level setting.
+`select` | Fan 1 / 2 / 3 speed settings: 0 .. max, plus auto for fan 1 (as many fans as the stove has).
 `switch` | Stove on / off, eco mode, chrono mode.
 `sensor` | Action, smoke temperature, smoke fan speed, power level.
 `sensor` | Room temperature 1 / 2 / 3 and water temperature, if available on the stove.
@@ -35,7 +36,25 @@ The `hottoh.*` services (`set_temperature`, `set_power_level`,
 `set_speed_fan_1/2/3`, `turn_on`, `turn_off`, `eco_mode_turn_on/off`,
 `chrono_mode_turn_on/off`) are kept for existing automations and act on every
 configured stove. For new automations, prefer the standard `climate`,
-`number` and `switch` actions on the entities.
+`number`, `select` and `switch` actions on the entities.
+
+### Breaking change in 2026.12.7: fan settings are select entities
+
+The fan 1 / 2 / 3 speed settings were `number` entities; they are now
+`select` entities, so that fan 1 can be set to `auto` (the stove manages the
+fan speed by itself). The old `number` entities are removed when the
+integration starts:
+
+- the entity ids change from `number.<stove>_fan_N_setting` to
+  `select.<stove>_fan_N_setting`: update your automations, scripts and
+  dashboards, replacing `number.set_value` with `select.select_option`;
+- the state is now a text (`"0"` .. `"6"`, or `"auto"` for fan 1): in
+  templates, compare with `states(...) | int` or with `"auto"`;
+- a name, icon, area or disabled state customized on the old entity is not
+  carried over, and its history stays under the old entity id.
+
+The `hottoh.set_speed_fan_1/2/3` services and the fan mode of the `climate`
+entity are unchanged.
 
 {% if not installed %}
 ## Installation

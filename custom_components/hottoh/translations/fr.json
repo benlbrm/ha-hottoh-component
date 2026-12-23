@@ -104,9 +104,6 @@
     "number": {
       "power_level": {
         "name": "Consigne de puissance"
-      },
-      "fan_speed": {
-        "name": "Consigne ventilateur {index}"
       }
     },
     "switch": {
@@ -123,6 +120,14 @@
     "binary_sensor": {
       "water_pump": {
         "name": "Pompe à eau"
+      }
+    },
+    "select": {
+      "fan_speed": {
+        "name": "Consigne ventilateur {index}",
+        "state": {
+          "auto": "Auto"
+        }
       }
     }
   }
