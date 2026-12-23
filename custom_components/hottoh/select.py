@@ -62,9 +62,11 @@ class HottohFanSelect(HottohEntity, SelectEntity):
     @property
     def current_option(self) -> str | None:
         level = int(getattr(self.api, f"get_set_speed_fan_{self._index}")())
-        if level > self._fan_max():
-            return self._optimistic("option", FAN_AUTO if self._index == 1 else None)
-        actual = str(level)
+        # Same rule as the climate fan mode: auto is exactly max + 1.
+        if self._index == 1 and level == self._fan_max() + 1:
+            actual = FAN_AUTO
+        else:
+            actual = str(level)
         return self._optimistic("option", actual)
 
     async def async_select_option(self, option: str) -> None:

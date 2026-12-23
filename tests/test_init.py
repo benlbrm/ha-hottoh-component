@@ -363,3 +363,28 @@ async def test_fan_select_auto(
     assert await _wait(lambda: ["5", "4"] in stove.writes, timeout=3)
     assert await _wait(lambda: hass.states.get(entity_id).state == "4")
     assert await hass.config_entries.async_unload(config_entry.entry_id)
+
+
+async def test_fan_number_migrated_to_select(
+    hass: HomeAssistant, config_entry: MockConfigEntry, stove: FakeStove
+) -> None:
+    """The old fan setting number entities are replaced by selects."""
+    config_entry.add_to_hass(hass)
+    registry = er.async_get(hass)
+    old = registry.async_get_or_create(
+        "number",
+        DOMAIN,
+        "Stove CMG_set_speed_fan_1",
+        config_entry=config_entry,
+        suggested_object_id="stove_cmg_fan_1_setting",
+    )
+    await _setup(hass, config_entry)
+    assert registry.async_get(old.entity_id) is None
+    assert not registry.async_get_entity_id(
+        "number", DOMAIN, "Stove CMG_set_speed_fan_1"
+    )
+    assert (
+        registry.async_get_entity_id("select", DOMAIN, "Stove CMG_set_speed_fan_1")
+        == "select.stove_cmg_fan_1_setting"
+    )
+    assert await hass.config_entries.async_unload(config_entry.entry_id)
