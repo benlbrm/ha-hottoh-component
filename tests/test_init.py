@@ -246,7 +246,9 @@ async def test_action_sensor_is_an_enum(
     [
         (53, "error_flame_stop", "error_flame_stop"),
         (54, "error_ignition_failed", "error_ignition_failed"),
-        (99, "unknown", "99"),
+        (50, "alarm", "50"),
+        (99, "alarm", "99"),
+        (150, "unknown", "150"),
     ],
 )
 async def test_action_sensor_raw_codes(
@@ -264,7 +266,7 @@ async def test_action_sensor_raw_codes(
     state = hass.states.get(_entity_id(hass, "sensor", "Stove CMG_action"))
     assert state.state == expected
     assert state.attributes["raw_state"] == raw_state
-    assert ("Unknown stove state 99" in caplog.text) == (code == 99)
+    assert ("Unknown stove state" in caplog.text) == (raw_state.isdigit())
     assert await hass.config_entries.async_unload(config_entry.entry_id)
 
 

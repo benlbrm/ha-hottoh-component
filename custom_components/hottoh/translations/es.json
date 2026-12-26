@@ -67,6 +67,7 @@
           "error_cover_open": "Puerta abierta",
           "error_no_pellet": "Falta pellets",
           "error_flame_stop": "Parada de llama",
+          "alarm": "Alarma",
           "not_connected": "No conectada"
         }
       },
