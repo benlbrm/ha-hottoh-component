@@ -9,6 +9,7 @@ from typing import Any
 
 from hottohpy import Hottoh
 
+from homeassistant.components.climate import FAN_AUTO
 from homeassistant.components.sensor import (
     SensorDeviceClass,
     SensorEntity,
@@ -25,6 +26,7 @@ from homeassistant.const import (
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
+from .const import DEFAULT_FAN_MAX
 from .coordinator import HottohConfigEntry, HottohCoordinator
 from .entity import HottohEntity
 
@@ -94,6 +96,21 @@ ACTION_OPTIONS = [
 ]
 
 _unknown_actions: set[str] = set()
+
+
+def _fan_level(index: int) -> Callable[[Hottoh], int | str]:
+    """Speed level of a fan: a step, not a percentage."""
+
+    def value(api: Hottoh) -> int | str:
+        level = int(getattr(api, f"get_speed_fan_{index}")())
+        # Same rule as the fan 1 select and the climate entity: auto is max + 1.
+        if index == 1:
+            maximum = int(api.get_set_max_speed_fan_1() or DEFAULT_FAN_MAX)
+            if level == maximum + 1:
+                return FAN_AUTO
+        return level
+
+    return value
 
 
 def _action(api: Hottoh) -> str | None:
@@ -167,10 +184,13 @@ SENSORS: list[HottohSensorDescription] = [
         sensor
         for index in (1, 2, 3)
         for sensor in (
-            _percent(
-                f"speed_fan_{index}",
-                "speed_fan",
-                "mdi:fan",
+            HottohSensorDescription(
+                key=f"speed_fan_{index}",
+                translation_key="speed_fan",
+                icon="mdi:fan",
+                value_fn=_fan_level(index),
+                # Fan 1 can read "auto", so it is not a measurement.
+                state_class=None if index == 1 else SensorStateClass.MEASUREMENT,
                 translation_placeholders={"index": str(index)},
                 enabled_fn=lambda api, i=index: api.getFanNumber() >= i,
             ),

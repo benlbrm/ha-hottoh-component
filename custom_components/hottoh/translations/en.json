@@ -89,7 +89,10 @@
         "name": "Water temperature"
       },
       "speed_fan": {
-        "name": "Fan {index} speed"
+        "name": "Fan {index} speed",
+        "state": {
+          "auto": "Auto"
+        }
       },
       "air_ex": {
         "name": "Air exchanger {index}"

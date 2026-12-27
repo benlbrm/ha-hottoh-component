@@ -89,7 +89,10 @@
         "name": "Température de l'eau"
       },
       "speed_fan": {
-        "name": "Vitesse ventilateur {index}"
+        "name": "Vitesse ventilateur {index}",
+        "state": {
+          "auto": "Auto"
+        }
       },
       "air_ex": {
         "name": "Échangeur d'air {index}"

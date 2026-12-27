@@ -388,3 +388,20 @@ async def test_fan_number_migrated_to_select(
         == "select.stove_cmg_fan_1_setting"
     )
     assert await hass.config_entries.async_unload(config_entry.entry_id)
+
+
+async def test_fan_speed_sensor_is_a_level(
+    hass: HomeAssistant, config_entry: MockConfigEntry, stove: FakeStove
+) -> None:
+    """The fan speed is a step, and the one above the maximum is AUTO."""
+    await _setup(hass, config_entry)
+    entity_id = _entity_id(hass, "sensor", "Stove CMG_speed_fan_1")
+
+    state = hass.states.get(entity_id)
+    assert state.state == "3"
+    assert "unit_of_measurement" not in state.attributes
+
+    # The maximum of the fake stove is 5: AUTO is 6.
+    stove.fan1_speed = 6
+    assert await _wait(lambda: hass.states.get(entity_id).state == "auto")
+    assert await hass.config_entries.async_unload(config_entry.entry_id)
