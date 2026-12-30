@@ -25,6 +25,7 @@ from homeassistant.const import (
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
+from .const import ALARM_CODES
 from .coordinator import HottohConfigEntry, HottohCoordinator
 from .entity import HottohEntity
 
@@ -93,10 +94,6 @@ ACTION_OPTIONS = [
     "alarm",
     "not_connected",
 ]
-
-# State codes used for alarms. Those hottohpy does not name are shown as
-# "alarm", with the code in the raw_state attribute.
-ALARM_CODES = range(50, 100)
 
 _unknown_actions: set[str] = set()
 

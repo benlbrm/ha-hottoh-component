@@ -119,6 +119,9 @@
       }
     },
     "binary_sensor": {
+      "alarm": {
+        "name": "Alarm"
+      },
       "water_pump": {
         "name": "Water pump"
       }

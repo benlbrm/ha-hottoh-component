@@ -32,3 +32,7 @@ DEFAULT_FAN_MAX = 6
 
 # Seconds a requested value is shown while the stove has not reported it.
 OPTIMISTIC_TIMEOUT = 20
+
+# State codes used for alarms. The action sensor shows those hottohpy does not
+# name as "alarm", with the code in the raw_state attribute.
+ALARM_CODES = range(50, 100)
