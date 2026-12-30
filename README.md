@@ -39,6 +39,13 @@ The `hottoh.*` services (`set_temperature`, `set_power_level`,
 configured stove. For new automations, prefer the standard `climate`,
 `number`, `select` and `switch` actions on the entities.
 
+### Change in 2026.12.8: fan speed sensors are levels
+
+The fan 1 / 2 / 3 speed sensors no longer have the `%` unit: the value is the
+speed level of the fan, and fan 1 reads `auto` when the stove manages its
+speed. Home Assistant may raise a repair about the long term statistics
+recorded with the old unit; fan 1 no longer records statistics.
+
 ### Breaking change in 2026.12.7: fan settings are select entities
 
 The fan 1 / 2 / 3 speed settings were `number` entities; they are now
