@@ -26,7 +26,7 @@ from homeassistant.const import (
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
-from .const import DEFAULT_FAN_MAX
+from .const import ALARM_CODES, DEFAULT_FAN_MAX
 from .coordinator import HottohConfigEntry, HottohCoordinator
 from .entity import HottohEntity
 
@@ -92,6 +92,7 @@ ACTION_OPTIONS = [
     "error_cover_open",
     "error_no_pellet",
     "error_flame_stop",
+    "alarm",
     "not_connected",
 ]
 
@@ -118,6 +119,7 @@ def _action(api: Hottoh) -> str | None:
     action = api.get_action()
     if action in ACTION_OPTIONS:
         return action
+    alarm = str(action).isdigit() and int(action) in ALARM_CODES
     if action not in _unknown_actions:
         _unknown_actions.add(action)
         _LOGGER.warning(
@@ -125,7 +127,7 @@ def _action(api: Hottoh) -> str | None:
             "https://github.com/benlbrm/ha-hottoh-component/issues",
             action,
         )
-    return None
+    return "alarm" if alarm else None
 
 
 def _action_attributes(api: Hottoh) -> dict[str, Any]:

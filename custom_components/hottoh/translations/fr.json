@@ -67,6 +67,7 @@
           "error_cover_open": "Trappe ouverte",
           "error_no_pellet": "Pas de pellets",
           "error_flame_stop": "Arrêt flamme",
+          "alarm": "Alarme",
           "not_connected": "Non connecté"
         }
       },
@@ -121,6 +122,9 @@
       }
     },
     "binary_sensor": {
+      "alarm": {
+        "name": "Alarme"
+      },
       "water_pump": {
         "name": "Pompe à eau"
       }
