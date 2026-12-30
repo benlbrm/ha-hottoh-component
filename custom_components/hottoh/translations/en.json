@@ -67,6 +67,7 @@
           "error_cover_open": "Cover open",
           "error_no_pellet": "No pellet",
           "error_flame_stop": "Flame stop",
+          "alarm": "Alarm",
           "not_connected": "Not connected"
         }
       },
@@ -89,7 +90,10 @@
         "name": "Water temperature"
       },
       "speed_fan": {
-        "name": "Fan {index} speed"
+        "name": "Fan {index} speed",
+        "state": {
+          "auto": "Auto"
+        }
       },
       "air_ex": {
         "name": "Air exchanger {index}"
@@ -118,6 +122,9 @@
       }
     },
     "binary_sensor": {
+      "alarm": {
+        "name": "Alarm"
+      },
       "water_pump": {
         "name": "Water pump"
       }

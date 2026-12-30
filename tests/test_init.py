@@ -246,7 +246,9 @@ async def test_action_sensor_is_an_enum(
     [
         (53, "error_flame_stop", "error_flame_stop"),
         (54, "error_ignition_failed", "error_ignition_failed"),
-        (99, "unknown", "99"),
+        (50, "alarm", "50"),
+        (99, "alarm", "99"),
+        (150, "unknown", "150"),
     ],
 )
 async def test_action_sensor_raw_codes(
@@ -264,7 +266,53 @@ async def test_action_sensor_raw_codes(
     state = hass.states.get(_entity_id(hass, "sensor", "Stove CMG_action"))
     assert state.state == expected
     assert state.attributes["raw_state"] == raw_state
-    assert ("Unknown stove state 99" in caplog.text) == (code == 99)
+    assert ("Unknown stove state" in caplog.text) == (raw_state.isdigit())
+    assert await hass.config_entries.async_unload(config_entry.entry_id)
+
+
+@pytest.mark.parametrize(
+    ("code", "expected", "alarm_code"),
+    [
+        (8, "off", None),
+        (15, "off", None),
+        (49, "off", None),
+        (50, "on", 50),
+        (61, "on", 61),
+        (99, "on", 99),
+        (100, "off", None),
+    ],
+)
+async def test_alarm_binary_sensor(
+    hass: HomeAssistant,
+    config_entry: MockConfigEntry,
+    stove: FakeStove,
+    code: int,
+    expected: str,
+    alarm_code: int | None,
+) -> None:
+    """The alarm sensor covers named and unnamed codes and gives the code."""
+    stove.state = code
+    await _setup(hass, config_entry)
+    state = hass.states.get(_entity_id(hass, "binary_sensor", "Stove CMG_alarm"))
+    assert state.state == expected
+    assert state.attributes["code"] == alarm_code
+    assert state.attributes["device_class"] == "problem"
+    assert await hass.config_entries.async_unload(config_entry.entry_id)
+
+
+async def test_alarm_starts_and_clears(
+    hass: HomeAssistant, config_entry: MockConfigEntry, stove: FakeStove
+) -> None:
+    """The alarm sensor follows the stove without a reload."""
+    await _setup(hass, config_entry)
+    entity_id = _entity_id(hass, "binary_sensor", "Stove CMG_alarm")
+    assert hass.states.get(entity_id).state == "off"
+    stove.state = 50
+    assert await _wait(lambda: hass.states.get(entity_id).state == "on")
+    assert hass.states.get(entity_id).attributes["code"] == 50
+    stove.state = 0
+    assert await _wait(lambda: hass.states.get(entity_id).state == "off")
+    assert hass.states.get(entity_id).attributes["code"] is None
     assert await hass.config_entries.async_unload(config_entry.entry_id)
 
 
@@ -387,4 +435,21 @@ async def test_fan_number_migrated_to_select(
         registry.async_get_entity_id("select", DOMAIN, "Stove CMG_set_speed_fan_1")
         == "select.stove_cmg_fan_1_setting"
     )
+    assert await hass.config_entries.async_unload(config_entry.entry_id)
+
+
+async def test_fan_speed_sensor_is_a_level(
+    hass: HomeAssistant, config_entry: MockConfigEntry, stove: FakeStove
+) -> None:
+    """The fan speed is a step, and the one above the maximum is AUTO."""
+    await _setup(hass, config_entry)
+    entity_id = _entity_id(hass, "sensor", "Stove CMG_speed_fan_1")
+
+    state = hass.states.get(entity_id)
+    assert state.state == "3"
+    assert "unit_of_measurement" not in state.attributes
+
+    # The maximum of the fake stove is 5: AUTO is 6.
+    stove.fan1_speed = 6
+    assert await _wait(lambda: hass.states.get(entity_id).state == "auto")
     assert await hass.config_entries.async_unload(config_entry.entry_id)

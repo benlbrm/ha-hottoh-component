@@ -67,6 +67,7 @@
           "error_cover_open": "Puerta abierta",
           "error_no_pellet": "Falta pellets",
           "error_flame_stop": "Parada de llama",
+          "alarm": "Alarma",
           "not_connected": "No conectada"
         }
       },
@@ -89,7 +90,10 @@
         "name": "Temperatura del agua"
       },
       "speed_fan": {
-        "name": "Velocidad del ventilador {index}"
+        "name": "Velocidad del ventilador {index}",
+        "state": {
+          "auto": "Auto"
+        }
       },
       "air_ex": {
         "name": "Salida de aire {index}"
@@ -118,6 +122,9 @@
       }
     },
     "binary_sensor": {
+      "alarm": {
+        "name": "Alarma"
+      },
       "water_pump": {
         "name": "Bomba de agua"
       }

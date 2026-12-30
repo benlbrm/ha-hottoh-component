@@ -19,8 +19,9 @@ Platform | Description
 `switch` | Stove on / off, eco mode, chrono mode.
 `sensor` | Action, smoke temperature, smoke fan speed, power level.
 `sensor` | Room temperature 1 / 2 / 3 and water temperature, if available on the stove.
-`sensor` | Fan 1 / 2 / 3 speed and air exchanger, as many as the stove has.
+`sensor` | Fan 1 / 2 / 3 speed and air exchanger, as many as the stove has. The fan speed is the level (not a percentage); fan 1 reads `auto` in automatic mode.
 `sensor` | Wifi signal (diagnostic, disabled by default).
+`binary_sensor` | Alarm, with the code of the stove in the `code` attribute.
 `binary_sensor` | Water pump, if available on the stove.
 
 Values are pushed to Home Assistant as soon as the stove reports them
@@ -37,6 +38,13 @@ The `hottoh.*` services (`set_temperature`, `set_power_level`,
 `chrono_mode_turn_on/off`) are kept for existing automations and act on every
 configured stove. For new automations, prefer the standard `climate`,
 `number`, `select` and `switch` actions on the entities.
+
+### Change in 2026.12.8: fan speed sensors are levels
+
+The fan 1 / 2 / 3 speed sensors no longer have the `%` unit: the value is the
+speed level of the fan, and fan 1 reads `auto` when the stove manages its
+speed. Home Assistant may raise a repair about the long term statistics
+recorded with the old unit; fan 1 no longer records statistics.
 
 ### Breaking change in 2026.12.7: fan settings are select entities
 
