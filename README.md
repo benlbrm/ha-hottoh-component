@@ -19,7 +19,7 @@ Platform | Description
 `switch` | Stove on / off, eco mode, chrono mode.
 `sensor` | Action, smoke temperature, smoke fan speed, power level.
 `sensor` | Room temperature 1 / 2 / 3 and water temperature, if available on the stove.
-`sensor` | Fan 1 / 2 / 3 speed and air exchanger, as many as the stove has.
+`sensor` | Fan 1 / 2 / 3 speed and air exchanger, as many as the stove has. The fan speed is the level (not a percentage); fan 1 reads `auto` in automatic mode.
 `sensor` | Wifi signal (diagnostic, disabled by default).
 `binary_sensor` | Water pump, if available on the stove.
 

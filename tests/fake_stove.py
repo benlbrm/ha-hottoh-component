@@ -24,6 +24,7 @@ class FakeStove:
         self.eco = "0"
         self.state = 8  # power
         self.fan1 = 3
+        self.fan1_speed = 3  # reported speed level
         # Delay before a write is applied, writes ignored (stove refusing).
         self.apply_delay = 0.0
         self.ignore_writes = False
@@ -85,6 +86,7 @@ class FakeStove:
         fields[21] = "1234"  # smoke 123.4 °C
         fields[22] = "3"
         fields[26] = "1500"
+        fields[27] = str(self.fan1_speed)
         fields[28] = str(self.fan1)
         fields[29] = "5"
         fields[31] = "2"
