@@ -31,6 +31,12 @@ Values are pushed to Home Assistant as soon as the stove reports them
 > TCP connection on port 5001. If the integration cannot connect, close the
 > mobile app or any other client (Jeedom, script...) and try again.
 
+### Dashboard card
+
+[Pellet Flame Card](https://github.com/paskyecijano/pellet-flame-card) is a
+dashboard card for the stove. It finds the entities of this integration by
+itself.
+
 ### Services
 
 The `hottoh.*` services (`set_temperature`, `set_power_level`,
